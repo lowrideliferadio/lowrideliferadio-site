@@ -299,6 +299,8 @@ html,body{max-width:100%;overflow-x:hidden}
 @media (pointer:coarse){
   /* the deck itself is the control surface on phones (js/touch.js routes taps to the nearest key) */
   .deck .k,.vdeck .k{pointer-events:none}
+  /* iPhone Safari only turns a tap into a click on a clickable element: the faceplate must be one (js/touch.js) */
+  .deck,.vdeck{cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
   .bar,.pgrid,.vdeck-bar,.vol-read{display:none!important}
   .np .recon{display:none}
 }

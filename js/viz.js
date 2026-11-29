@@ -178,14 +178,20 @@
     for (let i = 0; i < 5; i++) v.box(W - 132 * u + i * 13 * u, 5 * u, 9 * u, 7 * u, LB, i === m ? 1 : 0.3, i === m);
     v.label(hhmm(), W - 8 * u, hh / 2, 12 * u, ICE, 'right', 0.95);
     if (A.real && A.K > 0.5) v.box(W - 150 * u, 5 * u, 9 * u, 7 * u, WHITE, A.K, true);   // kick lamp
-    if (!A.real) { const msg = !st.playing ? 'PRESS SOURCE TO TUNE IN' : st.muted ? 'MUTE' : (st.silentFor > 2 ? 'NO AUDIO SIGNAL · TAP SOURCE TWICE' : 'TUNING…');
+    if (!A.real) { const msg = !st.playing ? 'PRESS SOURCE TO TUNE IN' : st.muted ? 'MUTE' : (st.silentFor > 2 ? 'WAITING FOR SIGNAL' : 'TUNING…');
       x.globalAlpha = 0.6; x.fillStyle = '#000'; x.fillRect(W / 2 - 150 * u, H / 2 - 14 * u, 300 * u, 28 * u); v.label(msg, W / 2, H / 2, 15 * u, LB, 'center', 1); }
     x.restore(); v.end(0.35);
   }
-  function select(i, st) { st.viz = (st.viz === i) ? -1 : i; try { localStorage.setItem('etb.viz', String(st.viz)); } catch (_) {} }
+  const AUTO = 3;   // no saved choice yet: TYPE-C bar meters come up by themselves while the stream plays
+  const save = st => { st.vizAuto = false; try { localStorage.setItem('etb.viz', String(st.viz)); } catch (_) {} };
+  function select(i, st) { st.viz = (st.viz === i) ? -1 : i; save(st); }
+  function next(st) { st.viz = st.viz >= 4 ? -1 : st.viz + 1; save(st); }   // tap on the display glass (phones): normal → SPACE → A → B → C → D → normal
+  function off(st) { st.viz = -1; save(st); }
+  function auto(st) { if (st.vizAuto) st.viz = st.playing ? AUTO : -1; }
   function keys(root, st) {   // keep the lit key in sync with the active pattern (per mounted deck)
     const f = root && root.querySelector('.face'); if (!f || f._viz === st.viz) return; f._viz = st.viz;
     f.querySelectorAll('[data-act^="viz"]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.act.slice(3) - 1 === st.viz)));
   }
-  window.ETB_VIZ = {NAMES, KEYS, draw, select, keys, init: st => { const s = +(localStorage.getItem('etb.viz') ?? -1); st.viz = s >= 0 && s < 5 ? s : -1; }};
+  window.ETB_VIZ = {NAMES, KEYS, draw, select, next, off, auto, keys, init: st => { let v = null; try { v = localStorage.getItem('etb.viz'); } catch (_) {}
+    st.vizAuto = v === null; const s = +(v ?? -1); st.viz = s >= 0 && s < 5 ? s : -1; }};
 })();

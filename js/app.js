@@ -253,7 +253,7 @@
     }
     if (a === 'mute') { resumeAC(); st.muted = !st.muted; applyVol(); return; }
     if (a.startsWith('viz') && window.ETB_VIZ) { ETB_VIZ.select(+a.slice(3) - 1, st); return; }
-    if (a === 'disp') { if (st.viz >= 0) { st.viz = -1; try { localStorage.setItem('etb.viz', '-1'); } catch (_) {} return; } st.mode++; return; } if (a === 'dispprev') { st.mode += 2; return; }
+    if (a === 'disp') { if (st.viz >= 0) { if (window.ETB_VIZ) ETB_VIZ.off(st); return; } st.mode++; return; } if (a === 'dispprev') { st.mode += 2; return; }
     if (a === 'mode') return mount(nextEnabled(1));
     if (a === 'reconnect') return reconnectNow();
     if (a.startsWith('eq:')) { st.eqPreset = a.slice(3); localStorage.setItem('etb.eq', st.eqPreset); applyEQ(); return; }
@@ -271,9 +271,10 @@
   function loop(now) {
     requestAnimationFrame(loop); const dt = (now - last) / 1000; if (dt < 1 / 31) return; last = now; st.t += Math.min(dt, 0.1);
     if (st.boot < 1) st.boot = Math.min(1, st.boot + dt / 1.6);
-    analyse(Math.min(dt, 0.1)); const d = DECKS[cur]; try { d.draw(V, st, stage); } catch (e) { console.error(e); }
+    analyse(Math.min(dt, 0.1)); if (window.ETB_VIZ) ETB_VIZ.auto(st); const d = DECKS[cur]; try { d.draw(V, st, stage); } catch (e) { console.error(e); }
   }
   requestAnimationFrame(loop);
+  addEventListener('etb-viz-next', () => { if (window.ETB_VIZ) ETB_VIZ.next(st); });   // js/touch.js: tap on the display glass
 
   /* ---------------- data: now playing, listeners, schedule, history, map ---------------- */
   const PRE_DATA = p => p.startsWith('/api/nowplaying') ? {on_air: false, live: false, listeners: 0, show: '', now: {title: 'Stream launching soon', artist: C.station}}
