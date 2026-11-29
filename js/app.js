@@ -201,7 +201,7 @@
   if (!DEMO && !PRE && 'WebSocket' in window) { try { const ws = new WebSocket(C.api.replace(/^http/, 'ws') + '/ws');
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'nowplaying') refreshNP(); if (m.type === 'site') applySite(m.data); if (m.type === 'videos') loadVideos(); if (m.type === 'listeners') { st.listeners = m.data.current; $('#npLis').textContent = m.data.current.toLocaleString('en-US'); } }; } catch (_) {} }
 
-  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: loadMap}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
+  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: () => { loadMap(); setInterval(() => { if (!document.hidden) loadMap(); }, 60000); }}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
   $$('main section[id]').forEach(s => io.observe(s));
   const songTime = ts => new Date(ts * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago'});
   function isSong(r) {
@@ -227,9 +227,22 @@
   }
   function loadSchedule() { get('/api/history?limit=40').then(h => renderSongs($('#shows'), h)).catch(() => $('#shows').innerHTML = '<li>Recently played coming soon.</li>'); }
   function loadRecent() { get('/api/history?limit=40').then(h => renderSongs($('#recentList'), h)).catch(() => {}); }
-  function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots');
-    box.innerHTML = m.points.map(p => `<i style="left:${(p.lon + 180) / 360 * 100}%;top:${(84 - p.lat) / 142 * 100}%;--s:${Math.round(6 + Math.sqrt(p.listeners) * 3)}px" title="${p.label ? esc(p.label) + ' · ' : ''}${p.listeners} listening"></i>`).join('');
-    $('#mapInfo').textContent = `${(m.listeners || 0).toLocaleString('en-US')} listening in ${m.countries} countries`; }).catch(() => {}); }
+  /* Listener atlas: Winkel Tripel main map + Lambert azimuthal polar insets. Constants match tools/render_world_atlas.py output. */
+  const WT_P1 = Math.acos(2 / Math.PI), WT_SX = 18.67126, WT_SY = 29.8025, POLE = {r: 2 * Math.sin(20 * Math.PI / 180), rx: 7.25, ry: 11.57, cy: 13.487};
+  function wintri(lon, lat) { const l = lon * Math.PI / 180, p = lat * Math.PI / 180, a = Math.acos(Math.cos(p) * Math.cos(l / 2)), s = a ? Math.sin(a) / a : 1;
+    return [50 + .5 * (l * Math.cos(WT_P1) + 2 * Math.cos(p) * Math.sin(l / 2) / s) * WT_SX, 50 - .5 * (p + Math.sin(p) / s) * WT_SY]; }
+  function polar(lon, lat) { const n = lat >= 50, sth = lat <= -50; if (!n && !sth) return null;
+    const r = 2 * Math.sin((90 - Math.abs(lat)) * Math.PI / 360) / POLE.r, t = (lon - (n ? -100 : 0)) * Math.PI / 180;
+    return [(n ? 8.45 : 91.55) + r * Math.sin(t) * POLE.rx, POLE.cy + (n ? 1 : -1) * r * Math.cos(t) * POLE.ry]; }
+  function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots'), pts = (m.points || []).filter(p => isFinite(p.lat) && isFinite(p.lon));
+    const dot = (xy, p, cls) => { const n = p.listeners || 0, px = Math.min(30, Math.round(7 + Math.sqrt(n) * 1.9));
+      return `<i class="${cls}" style="left:${xy[0].toFixed(2)}%;top:${xy[1].toFixed(2)}%;--s:${px}px;--sc:${(px / 10.5).toFixed(2)}cqw" title="${p.label ? esc(p.label) + ' · ' : ''}${n} listening">${n >= 25 ? `<b>${n}</b>` : ''}</i>`; };
+    box.innerHTML = pts.map(p => dot(wintri(p.lon, p.lat), p, 'd')).join('') + pts.map(p => { const xy = polar(p.lon, p.lat); return xy ? dot(xy, p, 'd pd') : ''; }).join('');
+    const n = m.listeners || 0, c = m.countries || 0, nf = n.toLocaleString('en-US');
+    if ($('#mapNow')) $('#mapNow').textContent = nf;
+    if ($('#mapCountries')) $('#mapCountries').textContent = c ? `${c} ${c === 1 ? 'country' : 'countries'}` : '';
+    $('#mapInfo').textContent = pts.length ? `${nf} listening in ${c} ${c === 1 ? 'country' : 'countries'}`
+      : n ? `${nf} listening right now · no city-level locations to plot yet` : 'Nobody plotted yet. Tune in and put your city on the map.'; }).catch(() => {}); }
   function renderSocials(list) { $('#socialLinks').innerHTML = list.filter(s => !String(s.label || '').startsWith('_')).map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
   renderSocials(C.socials);
 
