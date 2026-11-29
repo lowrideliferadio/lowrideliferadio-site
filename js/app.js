@@ -11,6 +11,7 @@
   const st = {np: {}, npAt: 0, show: '', vfd: null, t: 0, spec: new Float32Array(64), peaks: new Float32Array(64), levelL: 0, levelR: 0, playing: false, live: false, loud: false,
     title: 'LOWRIDE LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 0.8, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
   if (DEMO) document.documentElement.classList.add('demo');
+  st.viz = -1; if (window.ETB_VIZ) ETB_VIZ.init(st);   // Spectrum Analyzer pattern (-1 = normal display)
 
   /* ---------------- audio: <audio> → 7-band EQ → gain → analyser ---------------- */
   const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;   // the one persistent element (exposed for tests / debugging)
@@ -65,6 +66,7 @@
   const bins = Array.from({length: 65}, (_, i) => Math.round(2 * Math.pow(900 / 2, i / 64)));
   function analyse(dt) {
     const s = st.spec;
+    st.real = !!(st.playing && an); st.wave = wave;   // visualizers (js/viz.js) only move on real analyser data
     if (st.playing && an) {
       an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
       for (let i = 0; i < 64; i++) { let m = 0; for (let k = bins[i]; k <= Math.max(bins[i], bins[i + 1] - 1); k++) m = Math.max(m, freq[k]); s[i] = Math.pow(m / 255, 1.35); }
@@ -127,7 +129,8 @@
     if (a === 'play') return st.playing ? stop() : play();
     if (a === 'volup' || a === 'voldn') { st.vol = Math.max(0, Math.min(1, st.vol + (a === 'volup' ? 0.05 : -0.05))); st.muted = false; applyVol(); return; }
     if (a === 'mute') { st.muted = !st.muted; applyVol(); return; }
-    if (a === 'disp') { st.mode++; return; } if (a === 'dispprev') { st.mode += 2; return; }
+    if (a.startsWith('viz') && window.ETB_VIZ) { ETB_VIZ.select(+a.slice(3) - 1, st); return; }
+    if (a === 'disp') { if (st.viz >= 0) { st.viz = -1; try { localStorage.setItem('etb.viz', '-1'); } catch (_) {} return; } st.mode++; return; } if (a === 'dispprev') { st.mode += 2; return; }
     if (a === 'mode') return mount(nextEnabled(1));
     if (a === 'reconnect') return reconnectNow();
     if (a.startsWith('eq:')) { st.eqPreset = a.slice(3); localStorage.setItem('etb.eq', st.eqPreset); applyEQ(); return; }
