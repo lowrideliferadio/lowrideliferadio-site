@@ -38,7 +38,8 @@
       }
       A.energy = e / NB; A.bass = (A.D[0] + A.D[1] + A.D[2] + A.D[3] + A.D[4]) / 5;
       const flux = Math.max(0, low - A.lowPrev); A.lowPrev = low; A.low = low;   // kick onset on 40-120 Hz
-      if (flux > Math.max(0.018, A.fm + 1.5 * A.fd) && A.t - A.lastBeat > 0.2) { A.K = 1; A.beats++; A.lastBeat = A.t; A.ph += 0.35; }
+      A.lowAvg = (A.lowAvg || low) + (low - (A.lowAvg || low)) * 0.05;
+      if (flux > Math.max(0.018, A.fm + 1.5 * A.fd) && low > A.lowAvg && A.t - A.lastBeat > 0.2) { A.K = 1; A.beats++; A.lastBeat = A.t; A.ph += 0.35; }
       A.fm += (flux - A.fm) * 0.08; A.fd += (Math.abs(flux - A.fm) - A.fd) * 0.08;
       A.ph += dt * (0.25 + 2.4 * A.energy);
       A.frames++;

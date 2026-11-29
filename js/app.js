@@ -22,7 +22,7 @@
     eq = [63, 160, 400, 1000, 2500, 6300, 16000].map(f => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b; });
     gain = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
     // second, fast analyser for the Spectrum Analyzer visualizers (js/viz.js): light smoothing so kicks punch through
-    anv = ac.createAnalyser(); anv.fftSize = 2048; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
+    anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
     src.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]); eq[6].connect(gain); gain.connect(anv); anv.connect(an); an.connect(ac.destination);
     freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
     st.sr = ac.sampleRate; applyEQ(); applyVol();
