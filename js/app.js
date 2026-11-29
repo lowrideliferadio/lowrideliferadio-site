@@ -88,41 +88,97 @@
       out.peak = p; out.rms = Math.sqrt(s / buf.length); return out;
     }
   };
-  /* Robust live player: ONE persistent <audio> element (deck skins are visual only), auto-reconnect with backoff,
-     stall watchdog (no progress for 3 s → reconnect), MP3 primary → AAC → HLS (where native) fallback. */
-  const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []);
-  const P = {want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, timer: 0, reconnects: 0};
+  /* Robust live player: ONE persistent <audio> element (deck skins are visual only).
+     Reconnect only on a real error, ended, or a true stall (no data and no audio for a long time).
+     iOS live Icecast often does not advance currentTime (especially with MediaElementSource), so a
+     currentTime-only watchdog was aborting a healthy stream every ~3–4 s and flipping MP3/AAC. */
+  const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []).filter(Boolean);
+  const STALL_MS = 12000;   // true stall only; longer than 3 s so a frozen currentTime is not a reconnect
+  const P = {want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, lastBuf: 0, timer: 0, reconnects: 0, starting: false, inflight: null};
   au.preload = 'none';
-  function startSrc() { au.src = SOURCES[P.src] + (SOURCES[P.src].includes('?') ? '&' : '?') + 't=' + Date.now(); P.lastProg = performance.now(); return au.play(); }
+  function resumeAC() { if (ac && P.want && ac.state !== 'running') ac.resume().catch(() => {}); }
+  function bufEnd() { try { const n = au.buffered.length; return n ? au.buffered.end(n - 1) : 0; } catch (_) { return 0; } }
+  function markProgress() { P.lastProg = performance.now(); const b = bufEnd(); if (b >= P.lastBuf) P.lastBuf = b; }
+  function audioFlowing() {
+    const node = meter || an; if (!node || !node.getFloatTimeDomainData) return false;
+    try {
+      const buf = new Float32Array(node.fftSize); node.getFloatTimeDomainData(buf);
+      let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+      return Math.sqrt(s / buf.length) > 1e-5;
+    } catch (_) { return false; }
+  }
+  function isHolding() {
+    if (!P.want || au.error) return false;
+    if (P.starting) return true;
+    if (audioFlowing()) return true;
+    if (st.playing && !au.paused && au.readyState >= 2) return true;          // HAVE_CURRENT_DATA+ and actually playing
+    if (!au.paused && au.readyState >= 3) return true;                         // HAVE_FUTURE_DATA or better
+    if (bufEnd() > P.lastBuf + 0.05) return true;                               // buffer still growing
+    if (au.currentTime > 0 && au.currentTime !== P.lastT && !au.paused) return true;
+    return false;
+  }
+  function srcUrl(i) { const u = SOURCES[i]; return u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(); }
+  function startSrc() {
+    if (!P.want) return Promise.resolve();
+    if (P.starting && P.inflight) return P.inflight;                            // do not replace src while play() is in flight
+    P.starting = true; markProgress();
+    au.src = srcUrl(P.src);
+    const done = () => { P.starting = false; P.inflight = null; };
+    P.inflight = Promise.resolve(au.play()).then(r => { markProgress(); done(); return r; }, e => { done(); throw e; });
+    return P.inflight;
+  }
   async function play() {
     if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
-    P.want = true; graph(); if (ac.state !== 'running') ac.resume().catch(() => {});   // iOS: resume inside the same tap as play()
-    try { await startSrc(); } catch (e) { scheduleReconnect('start failed'); }
+    P.want = true; graph(); resumeAC();                                         // iOS: resume inside the same tap as play()
+    if (P.starting) { sync(); return; }                                         // play() already in flight
+    if (isHolding()) { sync(); return; }                                        // already holding the live stream — do not set a new ?t=
+    try { await startSrc(); } catch (e) { if (e && e.name === 'AbortError') return; scheduleReconnect('start failed'); }
     sync();
   }
-  function stop() { P.want = false; clearTimeout(P.timer); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
+  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
   function scheduleReconnect(why) {
-    if (!P.want) return; clearTimeout(P.timer); P.tries++; P.reconnects++;
-    if (P.tries % 3 === 0) P.src = (P.src + 1) % SOURCES.length;          // after 3 failures try the next format
-    const wait = Math.min(4000, 500 * Math.pow(2, Math.min(3, P.tries - 1))) * (0.8 + Math.random() * 0.4);   // 0.5 → 1 → 2 → 4 s cap (+/-20% jitter): back within ~4 s of the network returning
-    setStatus(`Reconnecting… (${why})`); P.timer = setTimeout(() => { if (P.want) startSrc().catch(() => scheduleReconnect('retry failed')); }, wait);
+    if (!P.want) return;
+    if (P.starting) return;
+    if (why !== 'error' && why !== 'ended' && isHolding()) return;              // stream is fine; do not show a reconnect loop
+    clearTimeout(P.timer); P.tries++; P.reconnects++;
+    const code = au.error && au.error.code;
+    if (code === 3 || code === 4 || ((why === 'error' || why === 'ended' || code === 2) && P.tries >= 2))
+      P.src = (P.src + 1) % Math.max(1, SOURCES.length);                        // flip MP3/AAC only on a real media error (or two dead connections)
+    const wait = Math.min(8000, 1000 * Math.pow(2, Math.min(3, P.tries - 1))) * (0.8 + Math.random() * 0.4);
+    setStatus(`Reconnecting… (${why})`);
+    P.timer = setTimeout(() => {
+      if (!P.want) return;
+      if (isHolding()) { setStatus(''); return; }
+      startSrc().catch(e => { if (!(e && e.name === 'AbortError')) scheduleReconnect('retry failed'); });
+    }, wait);
   }
-  function reconnectNow() { P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); setStatus('Reconnecting…'); startSrc().catch(() => scheduleReconnect('retry failed')); sync(); }
-  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; setStatus(''); sync(); });
-  au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; P.lastProg = performance.now(); } });
-  ['error', 'ended', 'stalled'].forEach(ev => au.addEventListener(ev, () => { if (P.want && (ev !== 'stalled' || au.paused || au.readyState < 3)) scheduleReconnect(ev); }));
-  au.addEventListener('pause', () => { if (P.want && !au.ended && document.visibilityState === 'visible' && navigator.mediaSession && au.error) scheduleReconnect('paused'); });
-  setInterval(() => {   // stall watchdog
-    if (P.want && st.playing && !au.paused && performance.now() - P.lastProg > 3000) { st.playing = false; scheduleReconnect('stalled'); }
+  function reconnectNow() {
+    if (P.starting) return;
+    P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); resumeAC();
+    setStatus('Reconnecting…'); startSrc().catch(e => { if (!(e && e.name === 'AbortError')) scheduleReconnect('retry failed'); }); sync();
+  }
+  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; markProgress(); setStatus(''); sync(); });
+  au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; markProgress(); } });
+  au.addEventListener('progress', () => { if (bufEnd() > P.lastBuf + 0.01 || au.readyState >= 2) markProgress(); });
+  au.addEventListener('loadeddata', markProgress);
+  au.addEventListener('canplay', markProgress);
+  au.addEventListener('error', () => { if (P.want && !P.starting) scheduleReconnect('error'); });
+  au.addEventListener('ended', () => { if (P.want && !P.starting) scheduleReconnect('ended'); });
+  au.addEventListener('pause', () => { if (P.want && !au.ended && document.visibilityState === 'visible' && au.error) scheduleReconnect('paused'); });
+  setInterval(() => {   // stall watchdog: only a true stall (no buffer growth, no audio, not playing with data)
+    if (!P.want || P.starting || document.visibilityState !== 'visible') return;
+    if (isHolding() || audioFlowing()) { markProgress(); return; }
+    if (performance.now() - P.lastProg > STALL_MS) scheduleReconnect('stalled');
   }, 1000);
-  addEventListener('online', () => { if (P.want && (!st.playing || performance.now() - P.lastProg > 1500)) reconnectNow(); });   // only if audio actually stopped
+  addEventListener('online', () => { if (P.want && (au.error || (!isHolding() && performance.now() - P.lastProg > STALL_MS))) reconnectNow(); });
+  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; } };
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
     navigator.mediaSession.setActionHandler('play', () => play());
     navigator.mediaSession.setActionHandler('pause', () => stop());
     navigator.mediaSession.setActionHandler('stop', () => stop());
   }
-  ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (ac && P.want && ac.state !== 'running') ac.resume().catch(() => {}); }, {passive: true}));   // iOS can suspend/interrupt the context
+  ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { resumeAC(); }, {passive: true}));   // iOS can suspend/interrupt the context
   function sync() { document.documentElement.classList.toggle('playing', st.playing); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
   // log-spaced 64-band spectrum from the analyser (or the deck's own DEMO pattern when idle, like a real head unit)
@@ -196,12 +252,13 @@
   function act(a) {
     if (a === 'play') return st.playing ? stop() : play();
     if (a === 'volup' || a === 'voldn') {
+      resumeAC();
       const next = Math.round((st.vol + (a === 'volup' ? VOL.STEP : -VOL.STEP)) / VOL.STEP) * VOL.STEP;
       st.vol = Math.max(0, Math.min(VOL.MAX, +next.toFixed(2))); st.muted = false; applyVol();
       try { localStorage.setItem('etb.vol', String(st.vol)); } catch (_) {}
       return;
     }
-    if (a === 'mute') { st.muted = !st.muted; applyVol(); return; }
+    if (a === 'mute') { resumeAC(); st.muted = !st.muted; applyVol(); return; }
     if (a.startsWith('viz') && window.ETB_VIZ) { ETB_VIZ.select(+a.slice(3) - 1, st); return; }
     if (a === 'disp') { if (st.viz >= 0) { st.viz = -1; try { localStorage.setItem('etb.viz', '-1'); } catch (_) {} return; } st.mode++; return; } if (a === 'dispprev') { st.mode += 2; return; }
     if (a === 'mode') return mount(nextEnabled(1));
