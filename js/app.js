@@ -158,7 +158,7 @@
     st.live = !!d.live; st.listeners = d.listeners || 0;
     const n = d.now || {}; st.title = [n.artist, n.title].filter(Boolean).join(' - ') || C.station; st.np = n; st.npAt = Date.now() / 1000; st.show = d.show || '';
     if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: n.title || C.station, artist: n.artist || C.tagline, album: C.station,
-      artwork: [{src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png'}, {src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png'}]});
+      artwork: [{src: 'assets/icon-512.png?v=20261129', sizes: '512x512', type: 'image/png'}, {src: 'assets/icon-192.png?v=20261129', sizes: '192x192', type: 'image/png'}]});
     $('#npTitle').textContent = n.title || C.station; $('#npArtist').textContent = n.artist || C.tagline;
     $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');
