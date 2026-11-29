@@ -22,6 +22,16 @@
   const bootMask = (v, st, w, h) => { if (st.boot >= 1) return; const x = v.x; x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#fff';
     const p = Math.max(0, (st.boot - 0.35) / 0.65); x.fillRect(0, 0, st.boot < 0.35 ? w : w * p, h); x.restore(); };
 
+  const volAccent = '#7EC8E3';
+  const volAPI = () => window.ETB_VOL;
+  const volBoost = st => !!(volAPI() && ETB_VOL.boosting(st));
+  const volCol = (base, st) => volBoost(st) ? volAccent : base;
+  const volCap = st => volAPI() ? ETB_VOL.caption(st) : 'VOL';
+  const volSeg = st => volAPI() ? ETB_VOL.seg(st) : (st.muted ? 'MU' : String(Math.round(st.vol * 40)).padStart(2, '0'));
+  const volDeck = st => volAPI() ? ETB_VOL.deckLine(st) : (st.muted ? 'VOL --' : 'VOL ' + Math.round(st.vol * 40));
+  const volLine = st => volAPI() ? ETB_VOL.line(st) : (st.muted ? 'MUTE' : 'VOL ' + Math.round(st.vol * 100) + '%');
+
+
   /* ---------------------------------------------------------------- 1. NIGHT RIDER — black 1-DIN, multicolour VFD */
   const nightrider = {
     id: 'nightrider', name: 'Night Rider', model: 'ET-7000', w: 1000, h: 290, cls: 'skin-night',
@@ -64,7 +74,7 @@
       // preset boxes inside the glass (lit = current section)
       PRESETS.forEach((p, i) => { const n = PRESETS.length, w = 64, x0 = 168, x1 = 592, step = n > 1 ? (x1 - x0 - w) / (n - 1) : 0, bx = x0 + i * step; v.box(bx, 112, w, 22, green, i === st.section ? 1 : 0.35); v.label(`F${i + 1} ${p[0]}`, bx + w / 2, 123, 12, green, 'center', i === st.section ? 1 : 0.45); });
       // right: small amber volume + listener counter
-      v.label('VOL', 548, 150, 11, amber, 'left', 0.9); v.seg(st.muted ? 'MU' : String(Math.round(st.vol * 40)).padStart(2, '0'), 576, 140, 18, amber, {lw: 2.2});
+      v.label(volCap(st), 548, 150, 11, volCol(amber, st), 'left', 0.9); v.seg(volSeg(st), volBoost(st) ? 566 : 576, 140, 18, volCol(amber, st), {lw: 2.2});
       v.label('LISTENERS', 168, 152, 11, cyan, 'left', 0.9); v.seg(String(st.listeners).padStart(5, ' '), 236, 140, 18, cyan, {lw: 2.2});
       v.label('LOWRIDE LIFE RADIO', 470, 18, 12, cyan, 'left', 0.85);
       bootMask(v, st, W * v.s, H * v.s); v.end(0.95);
@@ -118,7 +128,7 @@
       BANDS.forEach((b, i) => v.label(b, 16 + i * ((330 - 72) / 13 + 6) + (330 - 72) / 26, 218, 10, ice, 'center', 0.85));
       v.label('Hz', 340, 218, 10, ice, 'left', 0.7);
       v.label(st.live ? 'ON AIR' : 'AUTO DJ', 16, 238, 11, amber); v.label(['SPECTRUM', 'LOGO', 'MARQUEE'][mode], 110, 238, 11, ice, 'left', 0.8);
-      v.label(`VOL ${st.muted ? '--' : Math.round(st.vol * 40)}`, 230, 238, 11, ice, 'left', 0.8); v.label(`${st.listeners} LISTENING`, 330, 238, 11, amber, 'right');
+      v.label(volDeck(st), 230, 238, 11, volCol(ice, st), 'left', 0.8); v.label(`${st.listeners} LISTENING`, 330, 238, 11, amber, 'right');
       // blue dot-matrix window: logo / waterfall / marquee
       const cols = 48, rows = 26, gx = 372, gy = 66, gw = 226, gh = 160;
       v.box(gx - 6, gy - 6, gw + 12, gh + 12, blue, 0.35);
@@ -184,8 +194,8 @@
       Object.keys(EQP).forEach((k, i) => { const on = k === st.eqPreset; e.box(232 + i * 96, 10, 88, 20, on ? amber : '#ff6b9a', on ? 1 : 0.45, false); e.label(k, 276 + i * 96, 20, 12, on ? amber : '#ff8fb5', 'center', on ? 1 : 0.6); });
       e.seg('P' + String(Object.keys(EQP).indexOf(st.eqPreset) + 1).padStart(2, '0'), 12, 16, 40, yellow, {lw: 2.4, adv: 13});
       e.label('dB', 118, 22, 11, yellow, 'left', 0.8); e.label('Hz', 118, 52, 11, yellow, 'left', 0.8);
-      e.label(st.live ? 'LIVE ON AIR' : 'AUTO DJ', 12, 90, 13, green); e.label('VOL', 12, 118, 12, cyan, 'left', 0.8);
-      e.seg(st.muted ? '--' : String(Math.round(st.vol * 40)).padStart(2, '0'), 46, 106, 22, cyan, {lw: 2.4});
+      e.label(st.live ? 'LIVE ON AIR' : 'AUTO DJ', 12, 90, 13, green); e.label(volCap(st), 12, 118, 12, volCol(cyan, st), 'left', 0.8);
+      e.seg(st.muted ? '--' : volSeg(st), volBoost(st) ? 40 : 46, 106, 22, volCol(cyan, st), {lw: 2.4});
       const sp = resample(st.spec, 7), pk = resample(st.peaks, 7), g = EQP[st.eqPreset] || EQP.FLAT;
       const vals = sp.map((x, i) => Math.min(1, 0.18 + (g[i] + 8) / 26 * 0.35 + x * 0.55));
       e.bars(vals, pk.map((x, i) => Math.min(1, vals[i] + 0.06)), 232, 38, 568, 96, {segs: 14, gap: 26, color: f => f > 0.5 ? cyan : yellow});
@@ -242,7 +252,7 @@
           <div class="ts-meta"><b data-ts="title">Lowride Life Radio</b>
             <span>${I.person}<i data-ts="artist">Underground hip hop</i></span><span>${I.disc}<i data-ts="album">Live 24/7</i></span></div>
           <div class="ts-art" data-ts="art"><picture><source type="image/webp" srcset="assets/now-logo-116.webp?v=20261129-art5 116w, assets/now-logo-428.webp?v=20261129-art5 428w" sizes="214px"><img src="assets/now-logo-428.png?v=20261129-art5" srcset="assets/now-logo-116.png?v=20261129-art5 116w, assets/now-logo-428.png?v=20261129-art5 428w" sizes="214px" width="214" height="214" alt=""></picture><small data-ts="lis"></small></div>
-          <div class="ts-prog"><small data-ts="elapsed">00'00"</small><i><b data-ts="bar"></b></i></div>
+          <div class="ts-prog"><small data-ts="elapsed">00'00"</small><small class="ts-vol" data-ts="vol">VOL 100%</small><i><b data-ts="bar"></b></i></div>
           <div class="ts-bar">
             ${[['play', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'Play / pause'], ['dispprev', I.prev, 'Previous screen'], ['disp', I.next, 'Next screen'],
                ['reconnect', I.repeat, 'Reconnect stream'], ['preset4', I.shuffle, 'Listener map']]
@@ -263,6 +273,7 @@
       const d = new Date(); set('date', `${d.getMonth() + 1}/${d.getDate()}`); set('lis', `${st.listeners.toLocaleString('en-US')} listening`);
       const el = n.duration ? Math.min(n.duration, (n.elapsed || 0) + (Date.now() / 1000 - (st.npAt || Date.now() / 1000))) : 0;
       set('elapsed', `${String(Math.floor(el / 60)).padStart(2, '0')}'${String(Math.floor(el % 60)).padStart(2, '0')}"`);
+      const volEl = q('vol'); if (volEl) { const vt = volLine(st); if (volEl.textContent !== vt) volEl.textContent = vt; volEl.classList.toggle('boost', volBoost(st)); volEl.classList.toggle('muted', !!st.muted); }
       const bar = q('bar'); if (bar) bar.style.width = (n.duration ? Math.min(100, el / n.duration * 100) : 0).toFixed(2) + '%';
       const vis = q('vis'); if (st.viz >= 0 && window.ETB_VIZ) { if (vis) vis.classList.add('on'); vizOn(V, 'vis', st, root, 850, 368); return; }
       if (window.ETB_VIZ) ETB_VIZ.keys(root, st);
