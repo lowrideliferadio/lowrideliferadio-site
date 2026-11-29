@@ -199,10 +199,11 @@
   function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots');
     box.innerHTML = m.points.map(p => `<i style="left:${(p.lon + 180) / 360 * 100}%;top:${(84 - p.lat) / 142 * 100}%;--s:${Math.round(6 + Math.sqrt(p.listeners) * 3)}px" title="${p.label ? esc(p.label) + ' · ' : ''}${p.listeners} listening"></i>`).join('');
     $('#mapInfo').textContent = `${(m.listeners || 0).toLocaleString('en-US')} listening in ${m.countries} countries`; }).catch(() => {}); }
-  function renderSocials(list) { $('#socialLinks').innerHTML = list.map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
+  function renderSocials(list) { $('#socialLinks').innerHTML = list.filter(s => !String(s.label || '').startsWith('_')).map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
   renderSocials(C.socials);
 
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
+  const HERO_DEF = 'assets/brand/llr-full.webp';
   let SITE = null, VCFG = {loop: true, shuffle: false, enabled: true};
   function applySite(c) {
     if (!c) return; SITE = c; const r = document.documentElement.style, t = c.theme || {};
@@ -212,6 +213,8 @@
     if (c.seo) { document.title = c.seo.title; document.querySelector('meta[name=description]')?.setAttribute('content', c.seo.description); }
     $$('.llr-word, .llr-hero img').forEach(i => i.alt = c.station || C.station); C.station = c.station || C.station; C.tagline = c.tagline || C.tagline;
     if (c.logo) $$('.logo img, .foot img').forEach(i => i.src = c.logo);
+    { const hi = $('.llr-hero img'), hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;   // owner's deck picture (studio → Deck Pic), default logo + car
+      if (hi && hi.getAttribute('src') !== hu) { hi.onerror = () => { hi.onerror = null; hi.src = HERO_DEF; }; hi.src = hu; } }
     const ban = $('#banner'); ban.hidden = !(c.banner && c.banner.enabled && c.banner.text);
     if (!ban.hidden) ban.innerHTML = c.banner.link ? `<a href="${esc(c.banner.link)}">${esc(c.banner.text)}</a>` : esc(c.banner.text);
     const ht = $('#heroText'); ht.textContent = c.hero_text || ''; ht.hidden = !c.hero_text;
@@ -232,7 +235,7 @@
   var LASTBG = null, PV_DEVICE = null; ETB_BG.apply($('#bgl'), null);   // background: re-pick when the page crosses the phone/desktop breakpoint
   addEventListener('resize', () => { clearTimeout(window._bgT); window._bgT = setTimeout(() => ETB_BG.apply($('#bgl'), LASTBG, PV_DEVICE), 200); });
   if (Q.has('preview')) {   // owner studio live preview (draft settings via postMessage from the studio origin only)
-    const ok = [C.studioOrigin].concat(/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? ['http://127.0.0.1:8080', 'http://localhost:8080'] : []);
+    const ok = [C.studioOrigin, 'https://stream.lowrideliferadio.com'].concat(/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? ['http://127.0.0.1:8080', 'http://localhost:8080'] : []);
     addEventListener('message', e => { if (ok.includes(e.origin) && e.data && e.data.type === 'etb-preview') { PV_DEVICE = e.data.device || null; applySite(e.data.site); } });
   }
   get('/api/public/site').then(applySite).catch(() => loadVideos());
