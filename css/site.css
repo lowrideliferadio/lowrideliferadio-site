@@ -371,3 +371,11 @@ html,body{max-width:100%;overflow-x:hidden}
 .atlas-foot{margin:8px 2px 0;text-align:center;font:italic 400 12px Georgia,'Times New Roman',serif;color:#5b6577}
 @container (max-width:620px){.atlas-plate{display:none}.atlas-labels span.sm{display:none}.atlas-map #mapDots i b{display:none}.atlas-map #mapDots i{box-shadow:0 0 0 1px #0e2236,0 0 6px 1px #7EC8E3cc}}
 @media (prefers-reduced-motion:reduce){.atlas-map #mapDots i::after{display:none}}
+/* Spectrum Analyzer keys: silver (Stack) and on-screen soft keys (Touch) variants; bigger type on the large decks */
+.key.vizk.silv{background-image:var(--grain),linear-gradient(#ffffff,#d9dde2 40%,#aab0b8);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 2px #0003,0 2px 3px #0006,0 0 0 1px #6b7179}
+.key.vizk.silv em{color:#1d3a4a;font-size:13px}.key.vizk.silv[aria-pressed=true] em{color:#0b4f6e;text-shadow:0 0 6px #7EC8E3}
+.key.vizk.silv i.lamp{background:#2f8fb5;opacity:.35}
+.key.vizk.soft{z-index:4;border-radius:10px;background:linear-gradient(#ffffff26,#ffffff0d);box-shadow:inset 0 0 0 1px #ffffff40,0 2px 6px #0006;backdrop-filter:blur(2px)}
+.key.vizk.soft::before,.plate.tex .key.vizk.soft::after{display:none}
+.key.vizk.soft em{font-size:13px;color:#e8f6ff}.key.vizk.soft[aria-pressed=true]{background:linear-gradient(#7EC8E3a0,#1f6fb580);box-shadow:inset 0 0 0 1px #d8f4ff,0 0 12px #7EC8E390}
+.skin-gun .key.vizk em{font-size:12px}

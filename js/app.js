@@ -15,14 +15,17 @@
 
   /* ---------------- audio: <audio> → 7-band EQ → gain → analyser ---------------- */
   const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;   // the one persistent element (exposed for tests / debugging)
-  let ac = null, an = null, gain = null, eq = [], freq = null, wave = null;
+  let ac = null, an = null, anv = null, gain = null, eq = [], freq = null, wave = null, vfreq = null, vwave = null;
   function graph() {
     if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
     const src = ac.createMediaElementSource(au);
     eq = [63, 160, 400, 1000, 2500, 6300, 16000].map(f => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b; });
     gain = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
-    src.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]); eq[6].connect(gain); gain.connect(an); an.connect(ac.destination);
-    freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); applyEQ(); applyVol();
+    // second, fast analyser for the Spectrum Analyzer visualizers (js/viz.js): light smoothing so kicks punch through
+    anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
+    src.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]); eq[6].connect(gain); gain.connect(anv); anv.connect(an); an.connect(ac.destination);
+    freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
+    st.sr = ac.sampleRate; applyEQ(); applyVol();
   }
   function applyEQ() { const g = DECKS[2].EQP[st.eqPreset] || DECKS[2].EQP.FLAT; eq.forEach((b, i) => b.gain.value = g[i]); }
   function applyVol() { if (gain) gain.gain.value = st.muted ? 0 : st.vol * st.vol; else au.volume = st.muted ? 0 : st.vol; }
@@ -34,7 +37,7 @@
   function startSrc() { au.src = SOURCES[P.src] + (SOURCES[P.src].includes('?') ? '&' : '?') + 't=' + Date.now(); P.lastProg = performance.now(); return au.play(); }
   async function play() {
     if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
-    P.want = true; graph(); if (ac.state === 'suspended') await ac.resume().catch(() => {});
+    P.want = true; graph(); if (ac.state !== 'running') ac.resume().catch(() => {});   // iOS: resume inside the same tap as play()
     try { await startSrc(); } catch (e) { scheduleReconnect('start failed'); }
     sync();
   }
@@ -60,13 +63,19 @@
     navigator.mediaSession.setActionHandler('pause', () => stop());
     navigator.mediaSession.setActionHandler('stop', () => stop());
   }
+  ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (ac && P.want && ac.state !== 'running') ac.resume().catch(() => {}); }, {passive: true}));   // iOS can suspend/interrupt the context
   function sync() { document.documentElement.classList.toggle('playing', st.playing); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
   // log-spaced 64-band spectrum from the analyser (or the deck's own DEMO pattern when idle, like a real head unit)
   const bins = Array.from({length: 65}, (_, i) => Math.round(2 * Math.pow(900 / 2, i / 64)));
   function analyse(dt) {
     const s = st.spec;
-    st.real = !!(st.playing && an); st.wave = wave;   // visualizers (js/viz.js) only move on real analyser data
+    // visualizers (js/viz.js) only move on real analyser data: st.real needs non-zero bins in the last 0.6 s, not just "playing"
+    st.vfreq = vfreq; st.vwave = vwave; st.rawMax = 0;
+    if (st.playing && anv) { anv.getByteFrequencyData(vfreq); anv.getByteTimeDomainData(vwave); let mx = 0; for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; st.rawMax = mx;
+      const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else st.silentFor = (st.silentFor || 0) + dt;
+      if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); } }
+    st.real = !!(st.playing && anv && st.sigAt && performance.now() - st.sigAt < 600);
     if (st.playing && an) {
       an.getByteFrequencyData(freq); an.getByteTimeDomainData(wave);
       for (let i = 0; i < 64; i++) { let m = 0; for (let k = bins[i]; k <= Math.max(bins[i], bins[i + 1] - 1); k++) m = Math.max(m, freq[k]); s[i] = Math.pow(m / 255, 1.35); }
@@ -102,7 +111,7 @@
     fit(); sync();
     $('#deckName').textContent = `${d.name} · ${d.model}`;
     $$('.dots button').forEach((b, k) => b.setAttribute('aria-current', k === cur));
-    st.boot = animate && !RM ? 0 : 1; st.mode = 0;
+    st.boot = animate && !RM ? 0 : 1; st.mode = 0; st.deckId = d.id;
     document.documentElement.style.setProperty('--deck-ar', d.w / d.h);
   }
   function fit() {
