@@ -32,19 +32,36 @@
      createMediaElementSource mutes native element output, so the audible path is the dry
      tap: mediaSrc → gain → analysers → destination. Zero EQ, compressor, or waveshaper.
      At 100% and below, gain is just volume. Boost past 100% is the same gain node, up to 5×. */
-  const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;
-  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null;
+  const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none';
+  au.setAttribute('playsinline', ''); au.setAttribute('webkit-playsinline', '');
+  au.setAttribute('aria-hidden', 'true');
+  au.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;';
+  (function putAu() { if (document.body) document.body.appendChild(au); else document.addEventListener('DOMContentLoaded', putAu, {once: true}); })();
+  window.ETB_AUDIO = au;
+  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null, vfl = null;
   const AUDIBLE_PATH = 'mediaSrc→gain→anv→an→meter→destination';
   function makeAC() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     return new Ctx();   // bare context, like the original player. No sampleRate option and no latency hint, so iOS can keep the phone's Bluetooth route.
   }
+  let graphP = null;
   function graph() {
-    if (ac) return; ac = makeAC();
+    if (mediaSrc) return Promise.resolve();
+    if (graphP) return graphP;
+    if (!ac) ac = makeAC();
+    // iOS: createMediaElementSource while the context is still suspended can leave the
+    // analysers reading silence forever (you still hear the <audio>, the viz says WAITING FOR SIGNAL).
+    // Resume first, then build the graph once. Never recreate the media source.
+    const go = () => { if (!mediaSrc) buildGraph(); };
+    graphP = (ac.state === 'running' ? Promise.resolve() : ac.resume().catch(() => {})).then(go, go);
+    return graphP;
+  }
+  function buildGraph() {
+    if (mediaSrc) return;
     mediaSrc = ac.createMediaElementSource(au);
     gain = ac.createGain();
     an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
-    anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
+    anv = ac.createAnalyser(); anv.fftSize = 2048; anv.smoothingTimeConstant = 0.25;  // same dB range as `an`. A -18 max made quiet bins read as zero.
     meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;
     mediaSrc.connect(gain); gain.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
     freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
@@ -118,7 +135,9 @@
   }
   async function play() {
     if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
-    P.want = true; graph(); resumeAC();                              // iOS: AudioContext.resume in the same tap as play(). Do not set navigator.audio session type.
+    P.want = true;
+    await graph();                                                   // iOS: resume AudioContext, then createMediaElementSource, in this same tap
+    resumeAC();                                                      // Do not set navigator.audio session type.
     if (P.starting) { sync(); return; }
     try {
       if (hasOpenSession() && !au.error) await startSrc(false);
@@ -144,9 +163,9 @@
       startSrc(force).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); });
     }, wait);
   }
-  function reconnectNow() {                                          // manual Reconnect key only
+  async function reconnectNow() {                                    // manual Reconnect key only
     if (P.starting) return;
-    P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); resumeAC();
+    P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); await graph(); resumeAC();
     setStatus('Reconnecting…'); startSrc(true).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); }); sync();
   }
   au.addEventListener('playing', () => { st.playing = true; P.tries = 0; markProgress(); setStatus(''); sync(); });
@@ -180,7 +199,15 @@
     const s = st.spec;
     // visualizers (js/viz.js) only move on real analyser data: st.real needs non-zero bins in the last 0.6 s, not just "playing"
     st.vfreq = vfreq; st.vwave = vwave; st.rawMax = 0;
-    if (st.playing && anv) { anv.getByteFrequencyData(vfreq); anv.getByteTimeDomainData(vwave); let mx = 0; for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; st.rawMax = mx;
+    if (st.playing && anv) { anv.getByteFrequencyData(vfreq); anv.getByteTimeDomainData(vwave); let mx = 0; for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i];
+      // iOS can return all-zero byte bins while float dB or the other analyser still has the stream. Never invent bins.
+      if (!mx && anv.getFloatFrequencyData) {
+        if (!vfl) vfl = new Float32Array(anv.frequencyBinCount);
+        anv.getFloatFrequencyData(vfl);
+        for (let i = 0; i < vfl.length; i++) { const db = vfl[i]; const b = !isFinite(db) ? 0 : Math.round(255 * Math.min(1, Math.max(0, (db - -100) / 70))); vfreq[i] = b; if (b > mx) mx = b; }
+      }
+      if (!mx && an) { an.getByteFrequencyData(vfreq); for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; }
+      st.rawMax = mx;
       const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else st.silentFor = (st.silentFor || 0) + dt;
       if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); } }
     st.real = !!(st.playing && anv && st.sigAt && performance.now() - st.sigAt < 600);
