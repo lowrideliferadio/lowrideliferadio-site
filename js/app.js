@@ -35,15 +35,12 @@
   const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;
   let ac = null, mediaSrc = null, an = null, anv = null, gain = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null;
   const AUDIBLE_PATH = 'mediaSrc→gain→anv→an→meter→destination';
-  function unlockPlayback() {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // iOS: keep car Bluetooth on A2DP, not HFP/SCO
-  }
   function makeAC() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    try { return new Ctx({latencyHint: 'playback'}); } catch (_) { return new Ctx(); }   // never pass sampleRate — let the device pick a native rate
+    return new Ctx();   // bare context, like the original player. No sampleRate option and no latency hint, so iOS can keep the phone's Bluetooth route.
   }
   function graph() {
-    if (ac) return; unlockPlayback(); ac = makeAC();
+    if (ac) return; ac = makeAC();
     mediaSrc = ac.createMediaElementSource(au);
     gain = ac.createGain();
     an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
@@ -121,7 +118,7 @@
   }
   async function play() {
     if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
-    P.want = true; unlockPlayback(); graph(); resumeAC();            // iOS: audioSession + AudioContext.resume in the same tap as play()
+    P.want = true; graph(); resumeAC();                              // iOS: AudioContext.resume in the same tap as play(). Do not set navigator.audio session type.
     if (P.starting) { sync(); return; }
     try {
       if (hasOpenSession() && !au.error) await startSrc(false);
@@ -166,7 +163,7 @@
     if (au.paused && hasOpenSession()) au.play().catch(() => {});
   }, 2000);
   addEventListener('online', () => { if (P.want && au.error) scheduleReconnect('error'); });
-  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play3' };
+  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play4' };
 
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
