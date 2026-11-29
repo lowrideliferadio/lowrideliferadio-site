@@ -172,23 +172,30 @@
 
   const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: loadMap}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
   $$('main section[id]').forEach(s => io.observe(s));
-  const hhmm = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-  function loadSchedule() { get('/api/schedule').then(d => { const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
-    const order = ['mon','tue','wed','thu','fri','sat','sun'];
-    const named = (d.shows || []).filter(s => s.description !== 'Station mix');
-    const merged = [];
-    for (const s of named) {
-      const hit = merged.find(x => x.name === s.name && x.start_min === s.start_min && x.end_min === s.end_min);
-      const now = !!(d.current && d.current.description !== 'Station mix' && (d.current.id === s.id || (d.current.name === s.name && d.current.start_min === s.start_min && d.current.end_min === s.end_min)));
-      if (hit) {
-        const set = new Set(hit.days.split(',').concat(s.days.split(',')));
-        hit.days = order.filter(x => set.has(x)).join(',');
-        hit._now = hit._now || now;
-      } else merged.push({...s, _now: now});
-    }
-    merged.sort((a, b) => a.start_min - b.start_min || a.name.localeCompare(b.name));
-    $('#shows').innerHTML = merged.map(s => `<li class="show${s._now ? ' now' : ''}" style="--c:${esc(s.color || '#2F6BFF')}"><b>${esc(s.name)}</b><span>${s.days.split(',').length === 7 ? 'Daily' : s.days.split(',').map(x => days[x] || x).join(' · ')} · ${hhmm(s.start_min)}–${hhmm(s.end_min)}</span><small>${esc(s.host || 'Auto DJ')}</small></li>`).join(''); }).catch(() => $('#shows').innerHTML = '<li>Schedule coming soon.</li>'); }
-  function loadRecent() { get('/api/history?limit=10').then(h => { $('#recentList').innerHTML = h.map(r => `<li><time>${new Date(r.ts * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago'})}</time><b>${esc(r.title)}</b><span>${esc(r.artist || '')}</span></li>`).join(''); }).catch(() => {}); }
+  const songTime = ts => new Date(ts * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago'});
+  function isSong(r) {
+    const typ = String(r.type || '').toLowerCase();
+    const kind = String(r.kind || '').toLowerCase();
+    const title = String(r.title || '');
+    const artist = String(r.artist || '');
+    const tl = title.toLowerCase();
+    const al = artist.toLowerCase();
+    if (typ === 'interview' || typ === 'promo' || typ === 'bumper' || typ === 'skit') return false;
+    const music = typ === 'music' || typ === 'track' || kind === 'track' || typ === '';
+    if (!music) return false;
+    if (tl.includes('lrl bumper') || /\bbumper\b/.test(tl)) return false;
+    if (tl.includes('on the mic') || al.includes('on the mic')) return false;
+    if (/24\s*\/\s*7/.test(title)) return false;
+    if (/^lowride\s*life\s*mix\b/.test(tl)) return false;
+    return true;
+  }
+  function lastSongs(h, n) { return (h || []).filter(isSong).slice(0, n); }
+  function renderSongs(el, h) {
+    const songs = lastSongs(h, 5);
+    el.innerHTML = songs.map(r => `<li><time>${songTime(r.ts)}</time><b>${esc(r.title)}</b><span>${esc(r.artist || '')}</span></li>`).join('');
+  }
+  function loadSchedule() { get('/api/history?limit=40').then(h => renderSongs($('#shows'), h)).catch(() => $('#shows').innerHTML = '<li>Recently played coming soon.</li>'); }
+  function loadRecent() { get('/api/history?limit=40').then(h => renderSongs($('#recentList'), h)).catch(() => {}); }
   function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots');
     box.innerHTML = m.points.map(p => `<i style="left:${(p.lon + 180) / 360 * 100}%;top:${(84 - p.lat) / 142 * 100}%;--s:${Math.round(6 + Math.sqrt(p.listeners) * 3)}px" title="${p.label ? esc(p.label) + ' · ' : ''}${p.listeners} listening"></i>`).join('');
     $('#mapInfo').textContent = `${(m.listeners || 0).toLocaleString('en-US')} listening in ${m.countries} countries`; }).catch(() => {}); }

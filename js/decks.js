@@ -231,7 +231,7 @@
           <button class="ts-ico k" data-act="preset4" style="right:22px;top:156px" aria-label="Recently played / set list">${I.list}</button>
           <div class="ts-meta"><b data-ts="title">Lowride Life Radio</b>
             <span>${I.person}<i data-ts="artist">Underground hip hop</i></span><span>${I.disc}<i data-ts="album">Live 24/7</i></span></div>
-          <div class="ts-art" data-ts="art"><span>ART<br>PLACEHOLDER</span><small data-ts="lis"></small></div>
+          <div class="ts-art" data-ts="art"><picture><source type="image/webp" srcset="assets/now-logo-116.webp?v=20261129-art5 116w, assets/now-logo-428.webp?v=20261129-art5 428w" sizes="214px"><img src="assets/now-logo-428.png?v=20261129-art5" srcset="assets/now-logo-116.png?v=20261129-art5 116w, assets/now-logo-428.png?v=20261129-art5 428w" sizes="214px" width="214" height="214" alt=""></picture><small data-ts="lis"></small></div>
           <div class="ts-prog"><small data-ts="elapsed">00'00"</small><i><b data-ts="bar"></b></i></div>
           <div class="ts-bar">
             ${[['play', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'Play / pause'], ['dispprev', I.prev, 'Previous screen'], ['disp', I.next, 'Next screen'],

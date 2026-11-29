@@ -117,8 +117,8 @@ html:not(.onair) .onair-pill{opacity:.4}
 
 /* now-playing strip + big mobile controls */
 .np{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px;border-radius:14px;background:#0d0b14cc;border:1px solid var(--line)}
-.art{flex:0 0 58px;height:58px;border-radius:8px;display:grid;place-items:center;text-align:center;font:700 8px/1.2 Orbitron;letter-spacing:.1em;color:#ffffff70;
-  background:repeating-linear-gradient(45deg,#1b1726 0 8px,#141120 8px 16px);border:1px dashed #ffffff30}
+.art{flex:0 0 58px;height:58px;border-radius:8px;overflow:hidden;background:#000;display:grid;place-items:center}
+.art picture,.art img{width:100%;height:100%;display:block;object-fit:contain}
 .meta{flex:1;min-width:0}.meta small{font:700 10px Orbitron;letter-spacing:.18em;color:var(--pink)}
 .meta b{display:block;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta span{color:var(--mute);font-size:14px}
 .lis{text-align:right}.lis b{display:block;font:800 20px Orbitron;color:#7fd0ff;text-shadow:0 0 10px #2f8bff}.lis small{font-size:10px;letter-spacing:.2em;color:var(--mute)}
@@ -212,8 +212,8 @@ html:not(.onair) .onair-pill{opacity:.4}
 .ts-meta b{font:600 38px/1.1 Rajdhani;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ts-meta span{display:flex;align-items:center;gap:14px;font:600 34px/1 Rajdhani;white-space:nowrap;overflow:hidden}
 .ts-meta span i{font-style:normal;overflow:hidden;text-overflow:ellipsis}.ts-meta svg{width:28px;height:28px;flex:0 0 28px;color:#fff}
-.ts-art{position:absolute;right:104px;top:104px;width:214px;height:214px;display:grid;place-items:center;text-align:center;font:700 13px/1.3 Orbitron;letter-spacing:.12em;color:#3a4a6a;
-  background:repeating-linear-gradient(45deg,#f4f6fa 0 12px,#e7ebf2 12px 24px);box-shadow:0 6px 20px #0008}
+.ts-art{position:absolute;right:104px;top:104px;width:214px;height:214px;display:grid;place-items:center;overflow:hidden;background:#000;box-shadow:0 6px 20px #0008}
+.ts-art picture,.ts-art img{width:100%;height:100%;display:block;object-fit:contain}
 .ts-art small{position:absolute;bottom:-30px;right:0;font:600 18px Rajdhani;letter-spacing:0;color:#fff}
 .ts-prog{position:absolute;left:30px;right:30px;bottom:92px}.ts-prog small{font:600 18px Rajdhani}
 .ts-prog i{display:block;height:3px;margin-top:6px;background:#ffffff40}.ts-prog i b{display:block;height:100%;width:0;background:#fff;position:relative}
