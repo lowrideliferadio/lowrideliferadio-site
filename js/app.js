@@ -9,26 +9,84 @@
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const st = {np: {}, npAt: 0, show: '', vfd: null, t: 0, spec: new Float32Array(64), peaks: new Float32Array(64), levelL: 0, levelR: 0, playing: false, live: false, loud: false,
-    title: 'LOWRIDE LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 0.8, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
+    title: 'LOWRIDE LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
+  /* Volume: 0–1 is 0–100% and is now LINEAR (the old vol² curve made the default 0.8 play at
+     gain 0.64, ~4 dB down, so the meter looked louder than it was). 100% = gain 1.0. Past 1.0
+     is extra makeup gain up to 2.5× for quiet phone speakers, with a limiter + soft-clip after
+     the GainNode. New visitors start at 100% (not in the boost range). Remembered as etb.vol. */
+  const VOL = {
+    STEP: 0.05, UNITY: 1, MAX: 1.5, BOOST: 2.5, ACCENT: '#7EC8E3',
+    gain(v) { v = +v; if (!(v > 0)) return 0; if (v <= this.UNITY) return v; return 1 + (v - this.UNITY) / (this.MAX - this.UNITY) * (this.BOOST - 1); },
+    boosting(s) { return !s.muted && s.vol > this.UNITY + 1e-9; },
+    caption(s) { return this.boosting(s) ? 'BST' : 'VOL'; },
+    seg(s) { if (s.muted) return 'MU'; return this.boosting(s) ? this.gain(s.vol).toFixed(1) : String(Math.round(s.vol * 40)).padStart(2, '0'); },
+    line(s) { if (s.muted) return 'MUTE'; return this.boosting(s) ? 'BOOST ' + this.gain(s.vol).toFixed(1) + '\u00d7' : 'VOL ' + Math.round(s.vol * 100) + '%'; },
+    deckLine(s) { if (s.muted) return 'VOL --'; return this.boosting(s) ? 'BOOST ' + this.gain(s.vol).toFixed(1) + 'X' : 'VOL ' + Math.round(s.vol * 40); }
+  };
+  window.ETB_VOL = VOL;
+  try { const saved = parseFloat(localStorage.getItem('etb.vol')); if (Number.isFinite(saved)) st.vol = Math.max(0, Math.min(VOL.MAX, saved)); } catch (_) {}
   if (DEMO) document.documentElement.classList.add('demo');
   st.viz = -1; if (window.ETB_VIZ) ETB_VIZ.init(st);   // Spectrum Analyzer pattern (-1 = normal display)
 
-  /* ---------------- audio: <audio> → 7-band EQ → gain → analyser ---------------- */
+  /* ---------------- audio: <audio> → 7-band EQ → makeup gain → limiter → soft-clip → analysers ---------------- */
   const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;   // the one persistent element (exposed for tests / debugging)
-  let ac = null, an = null, anv = null, gain = null, eq = [], freq = null, wave = null, vfreq = null, vwave = null;
+  let ac = null, an = null, anv = null, gain = null, lim = null, clip = null, meter = null, eq = [], freq = null, wave = null, vfreq = null, vwave = null;
+  function softClipCurve(n) {
+    const c = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1, ax = Math.abs(x);
+      const y = ax <= 0.85 ? ax : 0.85 + 0.13 * Math.tanh((ax - 0.85) / 0.15);
+      c[i] = (x < 0 ? -1 : 1) * y;
+    }
+    return c;
+  }
   function graph() {
     if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
     const src = ac.createMediaElementSource(au);
     eq = [63, 160, 400, 1000, 2500, 6300, 16000].map(f => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b; });
-    gain = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
+    gain = ac.createGain();
+    // limiter: catch over-unity peaks from boost; threshold near the top so 100% still has headroom and boost actually gets louder
+    lim = ac.createDynamicsCompressor();
+    lim.threshold.value = -1.5; lim.knee.value = 6; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.12;
+    clip = ac.createWaveShaper(); clip.curve = softClipCurve(4096); clip.oversample = '2x';
+    an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
     // second, fast analyser for the Spectrum Analyzer visualizers (js/viz.js): light smoothing so kicks punch through
     anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
-    src.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]); eq[6].connect(gain); gain.connect(anv); anv.connect(an); an.connect(ac.destination);
+    meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;   // unsmoothed tap for peak/RMS (tests + debug)
+    src.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]);
+    eq[6].connect(gain); gain.connect(lim); lim.connect(clip); clip.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
     freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
     st.sr = ac.sampleRate; applyEQ(); applyVol();
   }
   function applyEQ() { const g = DECKS[2].EQP[st.eqPreset] || DECKS[2].EQP.FLAT; eq.forEach((b, i) => b.gain.value = g[i]); }
-  function applyVol() { if (gain) gain.gain.value = st.muted ? 0 : st.vol * st.vol; else au.volume = st.muted ? 0 : st.vol; }
+  function paintVol() {
+    const r = document.getElementById('volReadout');
+    if (r) { r.textContent = VOL.line(st); r.classList.toggle('boost', VOL.boosting(st)); r.classList.toggle('muted', !!st.muted); }
+  }
+  function applyVol() {
+    const g = st.muted ? 0 : VOL.gain(st.vol);
+    if (gain) { au.volume = 1; gain.gain.value = g; }   // element stays at unity once the graph owns level
+    else au.volume = Math.min(1, g);                   // no boost until play() builds the graph (needs a gesture)
+    paintVol();
+  }
+  VOL.set = function (v, mute) {
+    if (v != null && Number.isFinite(+v)) st.vol = Math.max(0, Math.min(VOL.MAX, +(+v).toFixed(2)));
+    if (mute != null) st.muted = !!mute;
+    applyVol();
+    try { localStorage.setItem('etb.vol', String(st.vol)); } catch (_) {}
+    return {vol: st.vol, muted: st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st)};
+  };
+  window.ETB_METER = {
+    snapshot() {
+      const out = {vol: st.vol, muted: !!st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st), peak: 0, rms: 0, reduction: (lim && ac) ? lim.reduction : 0, hasGraph: !!ac};
+      const node = meter || an; if (!node) return out;
+      let buf;
+      if (node.getFloatTimeDomainData) { buf = new Float32Array(node.fftSize); node.getFloatTimeDomainData(buf); }
+      else { const u = new Uint8Array(node.fftSize); node.getByteTimeDomainData(u); buf = Float32Array.from(u, x => (x - 128) / 128); }
+      let p = 0, s = 0; for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > p) p = a; s += buf[i] * buf[i]; }
+      out.peak = p; out.rms = Math.sqrt(s / buf.length); return out;
+    }
+  };
   /* Robust live player: ONE persistent <audio> element (deck skins are visual only), auto-reconnect with backoff,
      stall watchdog (no progress for 3 s → reconnect), MP3 primary → AAC → HLS (where native) fallback. */
   const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []);
@@ -136,7 +194,12 @@
   const SECTIONS = { get length() { return 6; } };
   function act(a) {
     if (a === 'play') return st.playing ? stop() : play();
-    if (a === 'volup' || a === 'voldn') { st.vol = Math.max(0, Math.min(1, st.vol + (a === 'volup' ? 0.05 : -0.05))); st.muted = false; applyVol(); return; }
+    if (a === 'volup' || a === 'voldn') {
+      const next = Math.round((st.vol + (a === 'volup' ? VOL.STEP : -VOL.STEP)) / VOL.STEP) * VOL.STEP;
+      st.vol = Math.max(0, Math.min(VOL.MAX, +next.toFixed(2))); st.muted = false; applyVol();
+      try { localStorage.setItem('etb.vol', String(st.vol)); } catch (_) {}
+      return;
+    }
     if (a === 'mute') { st.muted = !st.muted; applyVol(); return; }
     if (a.startsWith('viz') && window.ETB_VIZ) { ETB_VIZ.select(+a.slice(3) - 1, st); return; }
     if (a === 'disp') { if (st.viz >= 0) { st.viz = -1; try { localStorage.setItem('etb.viz', '-1'); } catch (_) {} return; } st.mode++; return; } if (a === 'dispprev') { st.mode += 2; return; }
@@ -303,6 +366,7 @@
   if (matchMedia('(pointer:coarse)').matches) $('#mini').hidden = false;   // phones: one compact sticky mini-player, always there
   else new IntersectionObserver(([e]) => { $('#mini').hidden = e.isIntersecting; }, {threshold: 0}).observe($('.np'));
   mount(cur, true);
+  paintVol();
   // pre-render the logo into a dot grid for the dot-matrix window
   const li = new Image(); li.src = 'assets/logo-96.webp'; li.onload = () => { st.logoGrid = VFD.imageGrid(li, 48, 26); };
   if (document.fonts) document.fonts.ready.then(fit);
