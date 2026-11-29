@@ -7,6 +7,7 @@
   const cv = (id, x, y, w, h) => `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><canvas data-vfd="${id}" data-w="${w}" data-h="${h}"></canvas><i class="glass"></i></div>`;
   const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>E.T.TATTOO</b><small>${model}</small></span></div>`;
   const ICON = {play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'};
+  const VIZK = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D'], VIZN = ['Space Producer', 'Type-A', 'Type-B', 'Type-C bar meter', 'Type-D'];
   const cyc = st => (st.title || '').toUpperCase();
   const scroll = (txt, n, t, speed = 4.2) => {   // marquee for segment displays
     if (txt.length <= n) return txt.padEnd(n, ' ');
@@ -24,7 +25,8 @@
     html() {
       return `<div class="plate night">
         <i class="lip top"></i><i class="led red" style="left:214px;top:22px"></i>
-        <div class="silk" style="left:232px;top:21px">MULTI-COLOUR VFD RECEIVER · 4×50W · ET-7000</div>
+        <div class="silk tiny" style="left:30px;top:234px">MULTI-COLOUR VFD RECEIVER</div><div class="silk tiny" style="left:30px;top:248px">4×50W · ET-7000</div>
+        ${VIZK.map((t, i) => btn('viz' + (i + 1), 236 + i * 92, 9, 84, 30, 'key vizk', `<em>${t}</em><i class="lamp"></i>`, 'Spectrum analyzer: ' + VIZN[i])).join('')}
         ${brand(700, 7, 'LOWRIDE LIFE RADIO', 'sm')}
         ${btn('play', 30, 74, 150, 92, 'rubber blue big', `<span class="ico">${ICON.play}${ICON.pause}</span><em>SOURCE</em>`, 'Play / pause')}
         ${btn('disp', 120, 22, 70, 36, 'rubber green', '<em>DISP</em>', 'Display mode')}
@@ -37,7 +39,9 @@
         <div class="silk tiny" style="left:886px;top:236px">ET DIGITAL</div>
       </div>`;
     },
-    draw(V, st) {
+    draw(V, st, root) {
+      if (window.ETB_VIZ) ETB_VIZ.keys(root, st);
+      if (st.viz >= 0 && window.ETB_VIZ) { ETB_VIZ.draw(V.main, st, 622, 166); return; }   // SPACE / TYPE A-D keys
       const v = V.main, W = 622, H = 166, t = st.t; v.begin('#020406');
       const blue = '#2f9bff', cyan = '#53f0ff', green = (st.vfd && st.vfd.nightrider) || '#6dff8a', amber = '#ffb84a', pink = '#ff4fa0';
       // left: arc level meter (L/R) like a sweep tachometer

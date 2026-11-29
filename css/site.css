@@ -335,3 +335,11 @@ html,body{max-width:100%;overflow-x:hidden}
 @keyframes neonDrift{0%{transform:translate(-4%,-2%) scale(1)}50%{transform:translate(3%,2%) scale(1.08)}100%{transform:translate(-2%,3%) scale(1.02)}}
 @media (prefers-reduced-motion:reduce){.bgl.neon .bgl-fx{animation:none}}
 .hero::after{opacity:.55}
+/* ---- Spectrum Analyzer keys (Night Rider top strip): SPACE / TYPE A-D, light-blue lamp, lit when active ---- */
+.key.vizk{border-radius:6px;background-image:var(--grain),linear-gradient(#30333a,#17191d 45%,#0c0d10);background-blend-mode:soft-light,normal;
+  box-shadow:inset 0 1px 0 #ffffff30,inset 0 -2px 2px #000,0 2px 3px #000,0 0 0 1px #000}
+.key.vizk em{font:800 11px/1 Orbitron;letter-spacing:.08em;color:#cfeaf5}
+.key.vizk i.lamp{position:absolute;left:14px;right:14px;bottom:4px;height:2px;border-radius:2px;background:#7EC8E3;opacity:.28;pointer-events:none}
+.key.vizk[aria-pressed=true]{filter:none}
+.key.vizk[aria-pressed=true] em{color:#fff;text-shadow:0 0 6px #7EC8E3}
+.key.vizk[aria-pressed=true] i.lamp{opacity:1;box-shadow:0 0 5px #7EC8E3,0 0 10px #7EC8E3}
