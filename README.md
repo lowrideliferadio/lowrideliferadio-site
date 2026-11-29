@@ -20,4 +20,4 @@ The player streams from `https://stream.lowrideliferadio.com` (HTTPS on port 443
   No points are drawn unless the API returns them. Refreshes every 60 s while the page is visible.
 
 ## Deck volume (extra gain)
-The deck volume keys go past 100% (up to 2.5×) for quiet phone speakers. 0–100% is a linear gain (100% = the stream at unity). Above 100% a makeup GainNode, DynamicsCompressor limiter, and soft-clip sit in the Web Audio graph *after* the EQ and *before* the visualizer analysers. The phone's own volume is unchanged. Default for new visitors is 100%, not boost. Remembered as `etb.vol` in localStorage.
+The deck volume keys go past 100% (up to 5×) for quiet phone speakers. 0–100% is a linear gain (100% = the stream at unity). Above 100% a makeup GainNode, DynamicsCompressor limiter, and soft-clip sit in the Web Audio graph *after* the EQ and *before* the visualizer analysers. The phone's own volume is unchanged. Default for new visitors is 100%, not boost. Remembered as `etb.vol` in localStorage.

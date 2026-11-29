@@ -10,13 +10,14 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const st = {np: {}, npAt: 0, show: '', vfd: null, t: 0, spec: new Float32Array(64), peaks: new Float32Array(64), levelL: 0, levelR: 0, playing: false, live: false, loud: false,
     title: 'LOWRIDE LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
-  /* Volume: 0–1 is 0–100% and is now LINEAR (the old vol² curve made the default 0.8 play at
+  /* Volume: 0–1 is 0–100% and is LINEAR (the old vol² curve made the default 0.8 play at
      gain 0.64, ~4 dB down, so the meter looked louder than it was). 100% = gain 1.0. Past 1.0
-     is extra makeup gain up to 2.5× for quiet phone speakers, with a limiter + soft-clip after
+     is extra makeup gain up to 5× for quiet phone speakers, with a limiter + soft-clip after
      the GainNode. New visitors start at 100% (not in the boost range). Remembered as etb.vol. */
   const VOL = {
-    STEP: 0.05, UNITY: 1, MAX: 1.5, BOOST: 2.5, ACCENT: '#7EC8E3',
+    STEP: 0.05, UNITY: 1, MAX: 1.5, BOOST: 5, ACCENT: '#7EC8E3',
     gain(v) { v = +v; if (!(v > 0)) return 0; if (v <= this.UNITY) return v; return 1 + (v - this.UNITY) / (this.MAX - this.UNITY) * (this.BOOST - 1); },
+    volForGain(g) { g = +g; if (!(g > 0)) return 0; if (g <= 1) return g; return this.UNITY + (g - 1) / (this.BOOST - 1) * (this.MAX - this.UNITY); },
     boosting(s) { return !s.muted && s.vol > this.UNITY + 1e-9; },
     caption(s) { return this.boosting(s) ? 'BST' : 'VOL'; },
     seg(s) { if (s.muted) return 'MU'; return this.boosting(s) ? this.gain(s.vol).toFixed(1) : String(Math.round(s.vol * 40)).padStart(2, '0'); },
@@ -45,9 +46,9 @@
     const src = ac.createMediaElementSource(au);
     eq = [63, 160, 400, 1000, 2500, 6300, 16000].map(f => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b; });
     gain = ac.createGain();
-    // limiter: catch over-unity peaks from boost; threshold near the top so 100% still has headroom and boost actually gets louder
+    // limiter: catch over-unity peaks from boost; kept loose so 4–5× still gets louder than 2.5× (soft-clip is the hard ceiling)
     lim = ac.createDynamicsCompressor();
-    lim.threshold.value = -1.5; lim.knee.value = 6; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.12;
+    lim.threshold.value = -0.6; lim.knee.value = 8; lim.ratio.value = 10; lim.attack.value = 0.003; lim.release.value = 0.16;
     clip = ac.createWaveShaper(); clip.curve = softClipCurve(4096); clip.oversample = '2x';
     an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
     // second, fast analyser for the Spectrum Analyzer visualizers (js/viz.js): light smoothing so kicks punch through
