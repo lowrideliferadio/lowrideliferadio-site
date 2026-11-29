@@ -29,45 +29,64 @@
   if (DEMO) document.documentElement.classList.add('demo');
   st.viz = -1; if (window.ETB_VIZ) ETB_VIZ.init(st);   // Spectrum Analyzer pattern (-1 = normal display)
 
-  /* ---------------- audio: <audio> → 7-band EQ → makeup gain → limiter → soft-clip → analysers ---------------- */
+  /* ---------------- audio: <audio> → 7-band EQ → makeup gain → (limiter only if boost) → analysers ---------------- */
   const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;   // the one persistent element (exposed for tests / debugging)
-  let ac = null, an = null, anv = null, gain = null, lim = null, clip = null, meter = null, eq = [], freq = null, wave = null, vfreq = null, vwave = null;
-  function softClipCurve(n) {
-    const c = new Float32Array(n);
+  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, lim = null, clip = null, meter = null, eq = [], freq = null, wave = null, vfreq = null, vwave = null;
+  let wired = {eq: null, lim: null};
+  function softClipCurve(n) {   // linear until 0.97; only then a gentle ceiling. The old 0.85 tanh colored the music at boost.
+    const c = new Float32Array(n), start = 0.97, ceil = 0.995;
     for (let i = 0; i < n; i++) {
       const x = (i / (n - 1)) * 2 - 1, ax = Math.abs(x);
-      const y = ax <= 0.85 ? ax : 0.85 + 0.13 * Math.tanh((ax - 0.85) / 0.15);
+      const y = ax <= start ? ax : start + (ceil - start) * Math.tanh((ax - start) / Math.max(1e-6, 1 - start));
       c[i] = (x < 0 ? -1 : 1) * y;
     }
     return c;
   }
+  function makeAC() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    try { return new Ctx({latencyHint: 'playback', sampleRate: 44100}); } catch (_) {}
+    try { return new Ctx({latencyHint: 'playback'}); } catch (_) { return new Ctx(); }
+  }
+  function cut(node) { if (node) try { node.disconnect(); } catch (_) {} }
+  function limWanted() { return !st.muted && VOL.gain(st.vol) > 1 + 1e-9; }
+  function applyEQGains() { const g = DECKS[2].EQP[st.eqPreset] || DECKS[2].EQP.FLAT; eq.forEach((b, i) => { if (b) b.gain.value = g[i] || 0; }); }
+  function wireGraph() {
+    if (!ac || !mediaSrc || !gain) return;
+    const useLim = limWanted();
+    if (wired.eq === true && wired.lim === useLim) { applyEQGains(); return; }
+    cut(mediaSrc); eq.forEach(cut); cut(gain); cut(lim); cut(clip); cut(anv); cut(an); cut(meter);
+    // Same audible path as before today's volume PRs, at 100% and below: src → 7-band EQ → gain → analysers.
+    // Compressor + near-1.0 clip are inserted only when makeup gain is above unity.
+    mediaSrc.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]); applyEQGains();
+    eq[6].connect(gain);
+    if (useLim) { gain.connect(lim); lim.connect(clip); clip.connect(anv); } else gain.connect(anv);
+    anv.connect(an); an.connect(meter); meter.connect(ac.destination);
+    wired = {eq: true, lim: useLim};
+  }
   function graph() {
-    if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
-    const src = ac.createMediaElementSource(au);
-    eq = [63, 160, 400, 1000, 2500, 6300, 16000].map(f => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b; });
+    if (ac) return; ac = makeAC();
+    mediaSrc = ac.createMediaElementSource(au);
+    eq = [63, 160, 400, 1000, 2500, 6300, 16000].map(f => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.1; b.gain.value = 0; return b; });
     gain = ac.createGain();
-    // limiter: catch over-unity peaks from boost; kept loose so 4–5× still gets louder than 2.5× (soft-clip is the hard ceiling)
     lim = ac.createDynamicsCompressor();
-    lim.threshold.value = -0.6; lim.knee.value = 8; lim.ratio.value = 10; lim.attack.value = 0.003; lim.release.value = 0.16;
+    lim.threshold.value = -1.0; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.16;
     clip = ac.createWaveShaper(); clip.curve = softClipCurve(4096); clip.oversample = '2x';
     an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
     // second, fast analyser for the Spectrum Analyzer visualizers (js/viz.js): light smoothing so kicks punch through
     anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
     meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;   // unsmoothed tap for peak/RMS (tests + debug)
-    src.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]);
-    eq[6].connect(gain); gain.connect(lim); lim.connect(clip); clip.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
     freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
-    st.sr = ac.sampleRate; applyEQ(); applyVol();
+    wired = {eq: null, lim: null}; st.sr = ac.sampleRate; applyEQ(); applyVol();
   }
-  function applyEQ() { const g = DECKS[2].EQP[st.eqPreset] || DECKS[2].EQP.FLAT; eq.forEach((b, i) => b.gain.value = g[i]); }
+  function applyEQ() { wireGraph(); applyEQGains(); }
   function paintVol() {
     const r = document.getElementById('volReadout');
     if (r) { r.textContent = VOL.line(st); r.classList.toggle('boost', VOL.boosting(st)); r.classList.toggle('muted', !!st.muted); }
   }
   function applyVol() {
     const g = st.muted ? 0 : VOL.gain(st.vol);
-    if (gain) { au.volume = 1; gain.gain.value = g; }   // element stays at unity once the graph owns level
-    else au.volume = Math.min(1, g);                   // no boost until play() builds the graph (needs a gesture)
+    if (gain) { au.volume = 1; gain.gain.value = g; wireGraph(); }   // element stays at unity once the graph owns level
+    else au.volume = Math.min(1, g);                                 // no boost until play() builds the graph (needs a gesture)
     paintVol();
   }
   VOL.set = function (v, mute) {
@@ -79,13 +98,20 @@
   };
   window.ETB_METER = {
     snapshot() {
-      const out = {vol: st.vol, muted: !!st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st), peak: 0, rms: 0, reduction: (lim && ac) ? lim.reduction : 0, hasGraph: !!ac};
+      const out = {vol: st.vol, muted: !!st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st), peak: 0, rms: 0, reduction: (lim && ac && wired.lim) ? lim.reduction : 0, hasGraph: !!ac, sampleRate: ac ? ac.sampleRate : 0, eqPreset: st.eqPreset || 'FLAT', eqInPath: !!(wired && wired.eq), limInPath: !!(wired && wired.lim)};
       const node = meter || an; if (!node) return out;
       let buf;
       if (node.getFloatTimeDomainData) { buf = new Float32Array(node.fftSize); node.getFloatTimeDomainData(buf); }
       else { const u = new Uint8Array(node.fftSize); node.getByteTimeDomainData(u); buf = Float32Array.from(u, x => (x - 128) / 128); }
       let p = 0, s = 0; for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > p) p = a; s += buf[i] * buf[i]; }
       out.peak = p; out.rms = Math.sqrt(s / buf.length); return out;
+    },
+    bands() {
+      if (!an || !ac || !an.getFloatFrequencyData) return null;
+      const data = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(data);   // dB
+      const hz = ac.sampleRate / (2 * data.length);
+      const band = (lo, hi) => { let s = 0, c = 0; for (let i = 0; i < data.length; i++) { const f = i * hz; if (f >= lo && f < hi && isFinite(data[i])) { s += Math.pow(10, data[i] / 10); c++; } } return c ? s / c : 0; };
+      return {sr: ac.sampleRate, bass: band(60, 200), mid: band(500, 2000), high: band(8000, 16000), air: band(12000, 18000)};
     }
   };
   /* Robust live player: ONE persistent <audio> element (deck skins are visual only).
