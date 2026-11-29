@@ -379,3 +379,23 @@ html,body{max-width:100%;overflow-x:hidden}
 .key.vizk.soft::before,.plate.tex .key.vizk.soft::after{display:none}
 .key.vizk.soft em{font-size:13px;color:#e8f6ff}.key.vizk.soft[aria-pressed=true]{background:linear-gradient(#7EC8E3a0,#1f6fb580);box-shadow:inset 0 0 0 1px #d8f4ff,0 0 12px #7EC8E390}
 .skin-gun .key.vizk em{font-size:12px}
+/* ---- F4 listener globe (three.js Earth in space; atlas image is the no-WebGL fallback) ---- */
+.atlas.globe-mode .atlas-map{display:none}
+.atlas:not(.globe-mode) .globe{display:none}
+.globe{position:relative;container-type:inline-size;aspect-ratio:16/9;max-height:min(78vh,640px);width:100%;border-radius:6px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 50%,#0b2236 0,#050b16 45%,#02040a 75%);box-shadow:0 0 0 1px #1f344d,0 0 0 4px #efe6cd,0 0 0 5px #1f344d66,inset 0 0 60px #000}
+.globe::before{content:"";position:absolute;left:50%;top:50%;width:min(56cqw,92%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle,#123a5a 0,#0a2238 58%,transparent 71%);box-shadow:0 0 60px 8px #7EC8E333;transition:opacity .8s}
+.globe.globe-ready::before{opacity:0}
+.globe-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity .8s}
+.globe.globe-ready .globe-cv{opacity:1}.globe-cv:active{cursor:grabbing}
+.globe-labels{position:absolute;inset:0;pointer-events:none;z-index:2}
+.globe-labels span{position:absolute;left:0;top:0;margin:-30px 0 0 10px;padding:2px 7px;border-radius:4px;white-space:nowrap;font:700 12px Rajdhani,system-ui,sans-serif;letter-spacing:.08em;color:#e9f7fc;
+  background:#0a1a2ccc;box-shadow:0 0 0 1px #7EC8E388;transition:opacity .25s;will-change:transform}
+.globe .atlas-plate{z-index:3}
+.globe-hint{position:absolute;right:2.2%;top:3%;margin:0;z-index:3;font:700 11px Rajdhani,system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#7EC8E3aa;pointer-events:none}
+@container (max-width:620px){
+  .globe .atlas-plate.atlas-live{display:grid;left:3%;bottom:3.5%;padding:6px 9px;min-width:0;gap:0}
+  .globe .atlas-live b{font-size:22px}.globe .atlas-live small{font-size:9px;letter-spacing:.18em}.globe .atlas-live span{font-size:10px}
+  .globe-labels span{font-size:10px;margin:-24px 0 0 8px}}
+@media (max-width:620px){.globe{aspect-ratio:1/1}}
