@@ -10,11 +10,11 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const st = {np: {}, npAt: 0, show: '', vfd: null, t: 0, spec: new Float32Array(64), peaks: new Float32Array(64), levelL: 0, levelR: 0, playing: false, live: false, loud: false,
     title: 'LOWRIDE LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
-  /* Volume: 0–1 is 0–100% and is LINEAR. 100% = unity. Past 1.0 is extra makeup gain up to 5×
-     via a dry GainNode only (no EQ, compressor, or waveshaper in the audible path). New visitors
-     start at 100%. Remembered as etb.vol. */
+  /* Volume: 0–1 is 0–100% and is LINEAR via au.volume. 100% = the stream's own level.
+     No boost past 100%: that needs Web Audio on the audible path, which makes iPhone Bluetooth
+     sound filtered. New visitors start at 100%. Remembered as etb.vol. */
   const VOL = {
-    STEP: 0.05, UNITY: 1, MAX: 1.5, BOOST: 5, ACCENT: '#7EC8E3',
+    STEP: 0.05, UNITY: 1, MAX: 1, BOOST: 5, ACCENT: '#7EC8E3',
     gain(v) { v = +v; if (!(v > 0)) return 0; if (v <= this.UNITY) return v; return 1 + (v - this.UNITY) / (this.MAX - this.UNITY) * (this.BOOST - 1); },
     volForGain(g) { g = +g; if (!(g > 0)) return 0; if (g <= 1) return g; return this.UNITY + (g - 1) / (this.BOOST - 1) * (this.MAX - this.UNITY); },
     boosting(s) { return !s.muted && s.vol > this.UNITY + 1e-9; },
@@ -28,42 +28,42 @@
   if (DEMO) document.documentElement.classList.add('demo');
   st.viz = -1; if (window.ETB_VIZ) ETB_VIZ.init(st);   // Spectrum Analyzer pattern (-1 = normal display)
 
-  /* ---------------- audio: the <audio> element is the source of truth.
-     createMediaElementSource mutes native element output, so the audible path is the dry
-     tap: mediaSrc → gain → analysers → destination. Zero EQ, compressor, or waveshaper.
-     At 100% and below, gain is just volume. Boost past 100% is the same gain node, up to 5×. */
+  /* ---------------- audio: the <audio> element is the source of truth AND the only audible path.
+     Native <audio> output, exactly like any normal page. NEVER createMediaElementSource on `au`
+     (it mutes the element and reroutes sound through AudioContext.destination, which iPhone
+     Bluetooth renders filtered/muffled). The AudioContext only runs the muted decode tap for the
+     visualizer (gain 0, never audible). Volume = au.volume, linear, max 100%. */
   const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none';
   au.setAttribute('playsinline', ''); au.setAttribute('webkit-playsinline', '');
   au.setAttribute('aria-hidden', 'true');
   au.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;';
   (function putAu() { if (document.body) document.body.appendChild(au); else document.addEventListener('DOMContentLoaded', putAu, {once: true}); })();
   window.ETB_AUDIO = au;
-  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null, vfl = null;
-  const AUDIBLE_PATH = 'mediaSrc→gain→anv→an→meter→destination';
+  let ac = null, an = null, anv = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null, vfl = null;
+  const AUDIBLE_PATH = 'native <audio> (au.volume)';
   function makeAC() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     return new Ctx();   // bare context, like the original player. No sampleRate option and no latency hint, so iOS can keep the phone's Bluetooth route.
   }
   let graphP = null;
   function graph() {
-    if (mediaSrc) return Promise.resolve();
+    if (anv) return Promise.resolve();
     if (graphP) return graphP;
     if (!ac) ac = makeAC();
-    // iOS: createMediaElementSource while the context is still suspended can leave the
-    // analysers reading silence forever (you still hear the <audio>, the viz says WAITING FOR SIGNAL).
-    // Resume first, then build the graph once. Never recreate the media source.
-    const go = () => { if (!mediaSrc) buildGraph(); };
+    // Viz-only context (muted decode tap). Resume in the Play tap so iOS lets it run.
+    const go = () => { if (!anv) buildGraph(); };
     graphP = (ac.state === 'running' ? Promise.resolve() : ac.resume().catch(() => {})).then(go, go);
     return graphP;
   }
   function buildGraph() {
-    if (mediaSrc) return;
-    mediaSrc = ac.createMediaElementSource(au);
-    gain = ac.createGain();
+    if (anv) return;
     an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
     anv = ac.createAnalyser(); anv.fftSize = 2048; anv.smoothingTimeConstant = 0.25;  // same dB range as `an`. A -18 max made quiet bins read as zero.
     meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;
-    mediaSrc.connect(gain); gain.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
+    // Viz analysers are fed ONLY by the muted decode tap (startTap). Nothing audible goes through here.
+    const mute = ac.createGain(); mute.gain.value = 0;
+    anv.connect(an); an.connect(meter); meter.connect(mute); mute.connect(ac.destination);
+    tap.an = anv; tap.mute = mute;
     freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
     st.sr = ac.sampleRate; applyVol();
   }
@@ -74,8 +74,7 @@
   }
   function applyVol() {
     const g = st.muted ? 0 : VOL.gain(st.vol);
-    if (gain) { au.volume = 1; gain.gain.value = g; }
-    else au.volume = Math.min(1, g);
+    au.volume = Math.max(0, Math.min(1, g));
     paintVol();
   }
   VOL.set = function (v, mute) {
@@ -136,7 +135,7 @@
   async function play() {
     if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
     P.want = true;
-    await graph();                                                   // iOS: resume AudioContext, then createMediaElementSource, in this same tap
+    await graph();                                                   // viz-only AudioContext (muted tap). Audio itself is native <audio>.
     resumeAC();                                                      // Do not set navigator.audio session type.
     if (P.starting) { sync(); return; }
     try {
@@ -182,7 +181,7 @@
     if (au.paused && hasOpenSession()) au.play().catch(() => {});
   }, 2000);
   addEventListener('online', () => { if (P.want && au.error) scheduleReconnect('error'); });
-  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play4' };
+  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play4-dry1' };
 
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
@@ -308,7 +307,7 @@
         if (tmx > 0) { st.vfreq = tap.freq; st.vwave = tap.wave; mx = tmx; }
       }
       st.rawMax = mx;
-      const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; stopTapSoon(); } else { st.silentFor = (st.silentFor || 0) + dt; if (st.silentFor > 0.4) startTap(); }
+      const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else { st.silentFor = (st.silentFor || 0) + dt; if (st.silentFor > 0.4) startTap(); }   // tap is the only viz source now: never stop it while playing
       if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); } }
     st.real = !!(st.playing && anv && st.sigAt && performance.now() - st.sigAt < 600);
     if (st.playing && an) {
