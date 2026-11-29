@@ -148,7 +148,7 @@
     }
     sync();
   }
-  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
+  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; stopTap(); setStatus(''); sync(); }
   function scheduleReconnect(why) {
     if (!P.want || P.starting) return;
     if (why !== 'error' && why !== 'ended' && (isHolding() || (hasOpenSession() && !au.paused))) return;
@@ -193,6 +193,100 @@
   ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { resumeAC(); }, {passive: true}));   // iOS can suspend/interrupt the context
   function sync() { document.documentElement.classList.toggle('playing', st.playing); $$('[data-act=play]').forEach(b => b.setAttribute('aria-pressed', st.playing)); }
 
+  /* iPhone Safari does not feed AnalyserNode from a live Icecast URL (createMediaElementSource
+     stays at zero, you still hear the <audio>). Known WebKit bug, still open. Do NOT change the
+     audible path. When the graph analysers stay silent while playing, decode a second copy of
+     the same MP3 (fetch, no Icy-Metadata) into a mute analyser and drive the visualizer from that.
+     Gain is 0, so it never comes out of the speakers. Never invent bins. */
+  const BR_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const BR_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const tap = {on: false, ab: null, an: null, mute: null, freq: null, wave: null, nextT: 0, pending: 0, stopT: 0, failAt: 0};
+  function mp3FrameLen(b, i) {
+    if (i + 4 > b.length) return 0;
+    if (b[i] !== 0xff || (b[i + 1] & 0xe0) !== 0xe0) return 0;
+    const ver = (b[i + 1] >> 3) & 3, layer = (b[i + 1] >> 1) & 3;
+    const br = (b[i + 2] >> 4) & 15, sr = (b[i + 2] >> 2) & 3, pad = (b[i + 2] >> 1) & 1;
+    if (ver === 1 || layer !== 1 || br === 0 || br === 15 || sr === 3) return 0;
+    const v1 = ver === 3;
+    const srs = v1 ? [44100, 48000, 32000] : (ver === 2 ? [22050, 24000, 16000] : [11025, 12000, 8000]);
+    return ((v1 ? 144 : 72) * (v1 ? BR_V1 : BR_V2)[br] * 1000 / srs[sr] | 0) + pad;
+  }
+  function stopTap() {
+    if (tap.ab) { try { tap.ab.abort(); } catch (_) {} }
+    tap.on = false; tap.ab = null; tap.pending = 0; tap.nextT = 0; tap.stopT = 0;
+  }
+  function stopTapSoon() {
+    if (tap.on && st.vfreq !== tap.freq && !tap.stopT) tap.stopT = setTimeout(() => { tap.stopT = 0; if (tap.on && st.vfreq !== tap.freq) stopTap(); }, 1500);
+  }
+  function startTap() {
+    if (tap.on || !P.want || !ac || !SOURCES[0]) return;
+    if (tap.failAt && performance.now() - tap.failAt < 4000) return;
+    tap.on = true; tap.ab = new AbortController();
+    if (!tap.an) {
+      tap.an = ac.createAnalyser(); tap.an.fftSize = 2048; tap.an.smoothingTimeConstant = 0.25; tap.an._etbTap = 1;
+      tap.mute = ac.createGain(); tap.mute.gain.value = 0;
+      tap.an.connect(tap.mute); tap.mute.connect(ac.destination);
+    }
+    const signal = tap.ab.signal;
+    (async () => {
+      const res = await fetch(SOURCES[0], {mode: 'cors', cache: 'no-store', credentials: 'omit', signal});
+      if (!res.ok || !res.body) throw new Error('tap');
+      const metaint = parseInt(res.headers.get('icy-metaint') || '0', 10) || 0;
+      const reader = res.body.getReader();
+      let buf = new Uint8Array(0), ice = metaint, rest = new Uint8Array(0);
+      const cat = (a, c) => { const n = new Uint8Array(a.length + c.length); n.set(a); n.set(c, a.length); return n; };
+      function takeIcy(chunk) {
+        if (!metaint) return chunk;
+        let out = new Uint8Array(0), i = 0;
+        chunk = cat(rest, chunk); rest = new Uint8Array(0);
+        while (i < chunk.length) {
+          if (ice > 0) { const n = Math.min(ice, chunk.length - i); out = cat(out, chunk.subarray(i, i + n)); i += n; ice -= n; continue; }
+          if (i >= chunk.length) break;
+          const m = chunk[i]; i += 1;
+          const L = m * 16;
+          if (i + L > chunk.length) { rest = chunk.subarray(i - 1); break; }
+          i += L; ice = metaint;
+        }
+        return out;
+      }
+      let frames = [];
+      const pump = () => new Promise(r => { if (tap.pending < 3) r(); else { const t = setInterval(() => { if (tap.pending < 3 || !tap.on) { clearInterval(t); r(); } }, 40); } });
+      for (;;) {
+        if (!P.want || !tap.on) return;
+        await pump();
+        const {done, value} = await reader.read();
+        if (done || !value) break;
+        buf = cat(buf, takeIcy(value));
+        let p = 0;
+        while (p + 4 < buf.length) {
+          const L = mp3FrameLen(buf, p);
+          if (L >= 24) {
+            if (p + L + 4 > buf.length) break;
+            if (mp3FrameLen(buf, p + L) >= 24) { frames.push(buf.subarray(p, p + L)); p += L; continue; }
+          }
+          p += 1;
+        }
+        buf = buf.subarray(p);
+        if (buf.length > 65536) buf = buf.subarray(buf.length - 8192);
+        while (frames.length >= 32 && tap.pending < 3) {
+          let n = 0; for (let i = 0; i < 32; i++) n += frames[i].length;
+          const mp3 = new Uint8Array(n); let o = 0;
+          for (let i = 0; i < 32; i++) { mp3.set(frames[i], o); o += frames[i].length; }
+          frames.splice(0, 32);
+          tap.pending++;
+          ac.decodeAudioData(mp3.buffer.slice(0)).then(decoded => {
+            tap.pending--;
+            if (!P.want || !tap.on || !tap.an) return;
+            const src = ac.createBufferSource(); src.buffer = decoded; src.connect(tap.an);
+            let t0 = Math.max(ac.currentTime + 0.04, tap.nextT || 0);
+            if (tap.nextT && tap.nextT < ac.currentTime - 0.15) t0 = ac.currentTime + 0.04;
+            src.start(t0); tap.nextT = t0 + decoded.duration;
+          }, () => { tap.pending--; });
+        }
+      }
+    })().catch(() => { tap.failAt = performance.now(); }).finally(() => { if (tap.ab && tap.ab.signal === signal) { tap.on = false; tap.ab = null; } });
+  }
+
   // log-spaced 64-band spectrum from the analyser (or the deck's own DEMO pattern when idle, like a real head unit)
   const bins = Array.from({length: 65}, (_, i) => Math.round(2 * Math.pow(900 / 2, i / 64)));
   function analyse(dt) {
@@ -207,8 +301,14 @@
         for (let i = 0; i < vfl.length; i++) { const db = vfl[i]; const b = !isFinite(db) ? 0 : Math.round(255 * Math.min(1, Math.max(0, (db - -100) / 70))); vfreq[i] = b; if (b > mx) mx = b; }
       }
       if (!mx && an) { an.getByteFrequencyData(vfreq); for (let i = 0; i < vfreq.length; i++) if (vfreq[i] > mx) mx = vfreq[i]; }
+      if (!mx && tap.an) {
+        if (!tap.freq) { tap.freq = new Uint8Array(tap.an.frequencyBinCount); tap.wave = new Uint8Array(tap.an.fftSize); }
+        tap.an.getByteFrequencyData(tap.freq); tap.an.getByteTimeDomainData(tap.wave);
+        let tmx = 0; for (let i = 0; i < tap.freq.length; i++) if (tap.freq[i] > tmx) tmx = tap.freq[i];
+        if (tmx > 0) { st.vfreq = tap.freq; st.vwave = tap.wave; mx = tmx; }
+      }
       st.rawMax = mx;
-      const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; } else st.silentFor = (st.silentFor || 0) + dt;
+      const now = performance.now(); if (mx > 0) { st.sigAt = now; st.silentFor = 0; stopTapSoon(); } else { st.silentFor = (st.silentFor || 0) + dt; if (st.silentFor > 0.4) startTap(); }
       if (ac && ac.state !== 'running' && !st._resumeTry) { st._resumeTry = 1; ac.resume().catch(() => {}).finally(() => { st._resumeTry = 0; }); } }
     st.real = !!(st.playing && anv && st.sigAt && performance.now() - st.sigAt < 600);
     if (st.playing && an) {
