@@ -246,6 +246,7 @@
   function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots'), pts = (m.points || []).filter(p => isFinite(p.lat) && isFinite(p.lon));
     const dot = (xy, p, cls) => { const n = p.listeners || 0, px = Math.min(30, Math.round(7 + Math.sqrt(n) * 1.9));
       return `<i class="${cls}" style="left:${xy[0].toFixed(2)}%;top:${xy[1].toFixed(2)}%;--s:${px}px;--sc:${(px / 10.5).toFixed(2)}cqw" title="${p.label ? esc(p.label) + ' · ' : ''}${n} listening">${n >= 25 ? `<b>${n}</b>` : ''}</i>`; };
+    window.ETB_GLOBE?.setPoints(pts);
     box.innerHTML = pts.map(p => dot(wintri(p.lon, p.lat), p, 'd')).join('') + pts.map(p => { const xy = polar(p.lon, p.lat); return xy ? dot(xy, p, 'd pd') : ''; }).join('');
     const n = m.listeners || 0, c = m.countries || 0, nf = n.toLocaleString('en-US');
     if ($('#mapNow')) $('#mapNow').textContent = nf;

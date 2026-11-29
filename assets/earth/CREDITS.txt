@@ -1,0 +1,8 @@
+Earth textures for the F4 listener globe (same set as the Dungeon Sampler World Radio globe)
+
+earth-day-2k.jpg    NASA Visible Earth "Blue Marble" (public domain), via the three-globe example images (MIT)
+earth-night-2k.jpg  NASA Earth Observatory "Earth at Night / Black Marble" (public domain), via three-globe examples
+earth-water-2k.jpg  water mask derived from NASA Blue Marble data (public domain), via three-globe examples
+earth-bump-2k.jpg   topography derived from NASA SRTM / Blue Marble data (public domain), via three-globe examples
+clouds-2k.jpg       original procedural cloud map made for Dungeon Sampler (owner's own work)
+Stars are drawn procedurally at runtime. 3D engine: three.js r171 (MIT), js/vendor/three-r171/.
