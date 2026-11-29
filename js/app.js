@@ -170,7 +170,7 @@
   if (!DEMO && !PRE && 'WebSocket' in window) { try { const ws = new WebSocket(C.api.replace(/^http/, 'ws') + '/ws');
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'nowplaying') refreshNP(); if (m.type === 'site') applySite(m.data); if (m.type === 'videos') loadVideos(); if (m.type === 'listeners') { st.listeners = m.data.current; $('#npLis').textContent = m.data.current.toLocaleString('en-US'); } }; } catch (_) {} }
 
-  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: loadMap, requests: initRequests}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
+  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); ({schedule: loadSchedule, recent: loadRecent, map: loadMap}[e.target.id] || (() => {}))(); }), {rootMargin: '300px'});
   $$('main section[id]').forEach(s => io.observe(s));
   const hhmm = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
   function loadSchedule() { get('/api/schedule').then(d => { const days = {mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun'};
@@ -179,14 +179,6 @@
   function loadMap() { get('/api/public/map').then(m => { const box = $('#mapDots');
     box.innerHTML = m.points.map(p => `<i style="left:${(p.lon + 180) / 360 * 100}%;top:${(84 - p.lat) / 142 * 100}%;--s:${Math.round(6 + Math.sqrt(p.listeners) * 3)}px" title="${p.label ? esc(p.label) + ' · ' : ''}${p.listeners} listening"></i>`).join('');
     $('#mapInfo').textContent = `${(m.listeners || 0).toLocaleString('en-US')} listening in ${m.countries} countries`; }).catch(() => {}); }
-  function initRequests() { const q = $('#reqQ'), list = $('#reqList'); let tm = 0, sel = null;
-    q.oninput = () => { clearTimeout(tm); tm = setTimeout(() => get('/api/requestable?q=' + encodeURIComponent(q.value)).then(r => { list.innerHTML = r.map(t => `<li><button type="button" data-id="${t.id}">${esc(t.artist)} – ${esc(t.title)}</button></li>`).join(''); }), 250); };
-    list.onclick = e => { const b = e.target.closest('button'); if (!b) return; sel = +b.dataset.id; q.value = b.textContent; list.innerHTML = ''; };
-    $('#reqForm').onsubmit = async e => { e.preventDefault(); if (!sel) return toast('Pick a song from the list first');
-      if (DEMO) return toast('Demo mode — request not sent');
-      if (PRE) return toast('Song requests open when the stream launches');
-      const r = await fetch(C.api + '/api/requests', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({track_id: sel, name: $('#reqName').value, message: $('#reqMsg').value})});
-      const j = await r.json().catch(() => ({})); toast(r.ok ? (j.status === 'queued' ? 'Requested! It’s in the queue.' : 'Played recently — try another one.') : (j.detail || 'Request failed')); }; }
   function renderSocials(list) { $('#socialLinks').innerHTML = list.map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
   renderSocials(C.socials);
 
@@ -204,7 +196,7 @@
     if (!ban.hidden) ban.innerHTML = c.banner.link ? `<a href="${esc(c.banner.link)}">${esc(c.banner.text)}</a>` : esc(c.banner.text);
     const ht = $('#heroText'); ht.textContent = c.hero_text || ''; ht.hidden = !c.hero_text;
     LASTBG = c.background; ETB_BG.apply($('#bgl'), c.background, PV_DEVICE);
-    if (c.presets) c.presets.forEach((p, i) => { window.ETB_PRESETS[i][0] = p.label; window.ETB_PRESETS[i][1] = p.target === 'live' ? 'live' : p.target; });
+    if (c.presets) { const next = c.presets.filter(p => p && p.target !== 'requests' && p.target !== 'djs').map(p => [p.label, p.target === 'live' ? 'live' : p.target]); window.ETB_PRESETS.splice(0, window.ETB_PRESETS.length, ...next); }
     if (c.socials) renderSocials(c.socials); renderPgrid();
     ENABLED = (c.decks && c.decks.enabled) || ENABLED;
     $$('.dots button').forEach((b, k) => b.hidden = !ENABLED.includes(DECKS[k].id));
