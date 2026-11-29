@@ -157,11 +157,39 @@
     : p.startsWith('/api/schedule') ? {shows: [], current: null} : p.startsWith('/api/history') ? [] : p.startsWith('/api/public/map') ? {points: [], listeners: 0, countries: 0, regions: []}
     : p.startsWith('/api/public/videos') ? [] : null;
   const get = p => PRE ? (PRE_DATA(p) ? Promise.resolve(PRE_DATA(p)) : Promise.reject('prelaunch')) : DEMO ? Promise.resolve(window.ETB_DEMO(p)) : fetch(C.api + p).then(r => r.ok ? r.json() : Promise.reject(r.status));
+  const PLAYER_DEF_512 = 'assets/icon-512.png?v=20261129', PLAYER_DEF_192 = 'assets/icon-192.png?v=20261129';
+  const MINI_DEF_WEBP = 'assets/mini-logo.webp?v=20261128b', MINI_DEF_PNG = 'assets/mini-logo.png?v=20261128b';
+  let PLAYER_ART = '';   // studio Player Logo (_player); empty = today's skull on lock screen + #mini
+  function artBust(u) { if (!u) return u; if (/[?&]v=/.test(u)) return u; return u + (u.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent((u.split('/').pop() || 'art').split('?')[0]); }
+  function artType(u) { return /\.png(\?|$)/i.test(u) ? 'image/png' : /\.webp(\?|$)/i.test(u) ? 'image/webp' : 'image/jpeg'; }
+  function playerArtwork() {
+    const u = PLAYER_ART ? artBust(PLAYER_ART) : '';
+    return u
+      ? [{src: u, sizes: '512x512', type: artType(u)}, {src: u, sizes: '192x192', type: artType(u)}]
+      : [{src: PLAYER_DEF_512, sizes: '512x512', type: 'image/png'}, {src: PLAYER_DEF_192, sizes: '192x192', type: 'image/png'}];
+  }
+  function applyMediaArt() {
+    if (!('mediaSession' in navigator && window.MediaMetadata)) return;
+    const n = st.np || {};
+    navigator.mediaSession.metadata = new MediaMetadata({title: n.title || C.station, artist: n.artist || C.tagline, album: C.station, artwork: playerArtwork()});
+  }
+  function applyMiniArt() {
+    const img = document.querySelector('#mini .mini-art img'), source = document.querySelector('#mini .mini-art source');
+    if (!img) return;
+    if (PLAYER_ART) {
+      const u = artBust(PLAYER_ART);
+      if (source) { if (/\.webp(\?|$)/i.test(PLAYER_ART)) source.type = 'image/webp'; else source.removeAttribute('type'); source.srcset = u; }
+      img.onerror = () => { img.onerror = null; PLAYER_ART = ''; applyMiniArt(); applyMediaArt(); };
+      if (img.getAttribute('src') !== u) img.src = u;
+    } else {
+      if (source) { source.type = 'image/webp'; source.srcset = MINI_DEF_WEBP; }
+      if (img.getAttribute('src') !== MINI_DEF_PNG) img.src = MINI_DEF_PNG;
+    }
+  }
   function setNP(d) {
     st.live = !!d.live; st.listeners = d.listeners || 0;
     const n = d.now || {}; st.title = [n.artist, n.title].filter(Boolean).join(' - ') || C.station; st.np = n; st.npAt = Date.now() / 1000; st.show = d.show || '';
-    if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: n.title || C.station, artist: n.artist || C.tagline, album: C.station,
-      artwork: [{src: 'assets/icon-512.png?v=20261129', sizes: '512x512', type: 'image/png'}, {src: 'assets/icon-192.png?v=20261129', sizes: '192x192', type: 'image/png'}]});
+    applyMediaArt();
     $('#npTitle').textContent = n.title || C.station; $('#npArtist').textContent = n.artist || C.tagline;
     $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');
@@ -218,6 +246,8 @@
     if (c.logo) $$('.logo img, .foot img').forEach(i => i.src = c.logo);
     { const hi = $('.llr-hero img'), hu = ((c.socials || []).find(s => s && s.label === '_hero' && s.url) || {}).url || HERO_DEF;   // owner's deck picture (studio → Deck Pic), default logo + car
       if (hi && hi.getAttribute('src') !== hu) { hi.onerror = () => { hi.onerror = null; hi.src = HERO_DEF; }; hi.src = hu; } }
+    { const pu = ((c.socials || []).find(s => s && s.label === '_player' && s.url) || {}).url || '';   // studio → Player Logo: lock-screen MediaSession + sticky #mini
+      if (pu !== PLAYER_ART) { PLAYER_ART = pu; applyMiniArt(); applyMediaArt(); } }
     const ban = $('#banner'); ban.hidden = !(c.banner && c.banner.enabled && c.banner.text);
     if (!ban.hidden) ban.innerHTML = c.banner.link ? `<a href="${esc(c.banner.link)}">${esc(c.banner.text)}</a>` : esc(c.banner.text);
     const ht = $('#heroText'); ht.textContent = c.hero_text || ''; ht.hidden = !c.hero_text;
