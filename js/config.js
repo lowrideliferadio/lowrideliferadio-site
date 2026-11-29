@@ -10,6 +10,6 @@ window.ETB_SITE = {
   },
   studioOrigin: 'https://studio.lowrideliferadio.com',   // the owner studio may live-preview settings in an iframe
   socials: [ // text links only (no third-party logos)
-    {label: 'Instagram', url: '#'}, {label: 'TikTok', url: '#'}, {label: 'YouTube', url: '#'}, {label: 'Facebook', url: '#'}
+    {label: 'Instagram', url: 'https://www.instagram.com/lowridelife.radio'}
   ]
 };

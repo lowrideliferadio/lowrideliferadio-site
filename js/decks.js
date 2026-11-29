@@ -8,6 +8,9 @@
   const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>E.T.TATTOO</b><small>${model}</small></span></div>`;
   const ICON = {play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'};
   const VIZK = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D'], VIZN = ['Space Producer', 'Type-A', 'Type-B', 'Type-C bar meter', 'Type-D'];
+  // the five Spectrum Analyzer keys (js/viz.js), laid out as one row on every deck
+  const vizRow = (x0, y0, w, h, gap, cls = '') => VIZK.map((t, i) => btn('viz' + (i + 1), x0 + i * (w + gap), y0, w, h, 'key vizk ' + cls, `<em>${t}</em><i class="lamp"></i>`, 'Spectrum analyzer: ' + VIZN[i])).join('');
+  const vizOn = (V, k, st, root, W, H) => { if (!window.ETB_VIZ) return false; ETB_VIZ.keys(root, st); if (st.viz < 0 || !V[k]) return false; ETB_VIZ.draw(V[k], st, W, H); return true; };
   const cyc = st => (st.title || '').toUpperCase();
   const scroll = (txt, n, t, speed = 4.2) => {   // marquee for segment displays
     if (txt.length <= n) return txt.padEnd(n, ' ');
@@ -26,7 +29,7 @@
       return `<div class="plate night">
         <i class="lip top"></i><i class="led red" style="left:214px;top:22px"></i>
         <div class="silk tiny" style="left:30px;top:234px">MULTI-COLOUR VFD RECEIVER</div><div class="silk tiny" style="left:30px;top:248px">4×50W · ET-7000</div>
-        ${VIZK.map((t, i) => btn('viz' + (i + 1), 236 + i * 92, 9, 84, 30, 'key vizk', `<em>${t}</em><i class="lamp"></i>`, 'Spectrum analyzer: ' + VIZN[i])).join('')}
+        ${vizRow(232, 5, 88, 37, 4)}
         ${brand(700, 7, 'LOWRIDE LIFE RADIO', 'sm')}
         ${btn('play', 30, 74, 150, 92, 'rubber blue big', `<span class="ico">${ICON.play}${ICON.pause}</span><em>SOURCE</em>`, 'Play / pause')}
         ${btn('disp', 120, 22, 70, 36, 'rubber green', '<em>DISP</em>', 'Display mode')}
@@ -40,8 +43,7 @@
       </div>`;
     },
     draw(V, st, root) {
-      if (window.ETB_VIZ) ETB_VIZ.keys(root, st);
-      if (st.viz >= 0 && window.ETB_VIZ) { ETB_VIZ.draw(V.main, st, 622, 166); return; }   // SPACE / TYPE A-D keys
+      if (vizOn(V, 'main', st, root, 622, 166)) return;   // SPACE / TYPE A-D keys
       const v = V.main, W = 622, H = 166, t = st.t; v.begin('#020406');
       const blue = '#2f9bff', cyan = '#53f0ff', green = (st.vfd && st.vfd.nightrider) || '#6dff8a', amber = '#ffb84a', pink = '#ff4fa0';
       // left: arc level meter (L/R) like a sweep tachometer
@@ -95,11 +97,13 @@
         ${btn('disp', 888, 244, 76, 40, 'key gunkey sm', '<em>DISP</em>', 'Display mode')}
         ${[['DISP', 'disp'], ['SCAN', 'preset2'], ['LIST', 'preset4'], ['A−', 'voldn'], ['A+', 'volup'], ['MUTE', 'mute']].map((b, i) =>
           btn(b[1], 262 + i * 100, 400, 88, 34, 'key gunkey soft', `<em>${b[0]}</em>`, b[0])).join('')}
-        ${brand(712, 452, 'LOWRIDE LIFE RADIO')}
-        <div class="silk tiny" style="left:262px;top:470px">13-BAND SPECTRUM · GRAPHIC DOT MATRIX</div>
+        ${brand(736, 452, 'LOWRIDE LIFE RADIO')}
+        ${vizRow(262, 446, 84, 44, 4)}
+        <div class="silk tiny" style="left:262px;top:500px">13-BAND SPECTRUM · GRAPHIC DOT MATRIX · SPECTRUM ANALYZER</div>
       </div>`;
     },
-    draw(V, st) {
+    draw(V, st, root) {
+      if (vizOn(V, 'main', st, root, 612, 250)) return;
       const v = V.main, W = 612, H = 250, t = st.t; v.begin('#03050a');
       const white = (st.vfd && st.vfd.multicd) || '#eaf6ff', blue = '#3aa0ff', ice = '#9fe6ff', amber = '#ffc35c';
       // top segment line: CH / time / text
@@ -168,13 +172,15 @@
           ${brand(780, 236, 'CD HEAD UNIT · ET-5500', 'dark')}
           ${btn('disp', 124, 120, 140, 44, 'key teal', '<em>DISP / MODE</em>', 'Display mode')}
           ${btn('preset5', 124, 176, 140, 44, 'key teal', '<em>FOLLOW</em>', 'Follow')}
+          ${vizRow(124, 240, 122, 40, 8, 'silv')}
         </div>`;
     },
-    draw(V, st) {
+    draw(V, st, root) {
+      const vz = vizOn(V, 'eq', st, root, 820, 162);   // analyzer in the big EQ window; CD window stays normal
       const t = st.t;
       // EQ window: preset tabs, pattern readout, 7 tall bars (cyan over yellow) = EQ gain + live band level
-      const e = V.eq; e.begin('#030406');
       const cyan = '#43d8ff', yellow = '#ffe14a', red = '#ff5a5a', amber = (st.vfd && st.vfd.stack) || '#ffb347', green = '#7dff9a';
+      if (!vz) { const e = V.eq; e.begin('#030406');
       Object.keys(EQP).forEach((k, i) => { const on = k === st.eqPreset; e.box(232 + i * 96, 10, 88, 20, on ? amber : '#ff6b9a', on ? 1 : 0.45, false); e.label(k, 276 + i * 96, 20, 12, on ? amber : '#ff8fb5', 'center', on ? 1 : 0.6); });
       e.seg('P' + String(Object.keys(EQP).indexOf(st.eqPreset) + 1).padStart(2, '0'), 12, 16, 40, yellow, {lw: 2.4, adv: 13});
       e.label('dB', 118, 22, 11, yellow, 'left', 0.8); e.label('Hz', 118, 52, 11, yellow, 'left', 0.8);
@@ -189,7 +195,7 @@
           const y = 86 - gg * 4 - 3 * Math.sin(t * 2 + f * 9) * (st.playing ? 1 : 0.4); i ? x.lineTo(240 + f * 552, y) : x.moveTo(240 + f * 552, y); } x.stroke();
       }
       EQF.forEach((f, i) => e.label(f, 232 + i * ((568 - 26 * 6) / 7 + 26) + (568 - 156) / 14, 146, 11, cyan, 'center', 0.85));
-      bootMask(e, st, 820 * e.s, 162 * e.s); e.end(0.85);
+      bootMask(e, st, 820 * e.s, 162 * e.s); e.end(0.85); }
       // CD amber VFD: indicator column, big amber segments, level strip
       const c = V.cd; c.begin('#060302');
       ['LIVE', 'AUTO', 'MUTE'].forEach((k, i) => { const on = (k === 'LIVE' && st.live) || (k === 'AUTO' && !st.live) || (k === 'MUTE' && st.muted);
@@ -243,6 +249,7 @@
               .map((b, i, a) => `<button class="k tb${i === a.length - 1 ? ' last' : ''}" data-act="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('')}
           </div>
           <div class="ts-vis" data-ts="vis"><canvas data-vfd="vis" data-w="850" data-h="440"></canvas></div>
+          ${vizRow(30, 272, 92, 34, 8, 'soft')}
           <i class="glass big"></i>
         </div>
         ${brand(410, 494, 'LOWRIDE LIFE RADIO', 'sm')}
@@ -257,7 +264,9 @@
       const el = n.duration ? Math.min(n.duration, (n.elapsed || 0) + (Date.now() / 1000 - (st.npAt || Date.now() / 1000))) : 0;
       set('elapsed', `${String(Math.floor(el / 60)).padStart(2, '0')}'${String(Math.floor(el % 60)).padStart(2, '0')}"`);
       const bar = q('bar'); if (bar) bar.style.width = (n.duration ? Math.min(100, el / n.duration * 100) : 0).toFixed(2) + '%';
-      const vis = q('vis'); const on = st.mode % 2 === 1; if (vis) vis.classList.toggle('on', on);
+      const vis = q('vis'); if (st.viz >= 0 && window.ETB_VIZ) { if (vis) vis.classList.add('on'); vizOn(V, 'vis', st, root, 850, 368); return; }
+      if (window.ETB_VIZ) ETB_VIZ.keys(root, st);
+      const on = st.mode % 2 === 1; if (vis) vis.classList.toggle('on', on);
       if (on && V.vis) { const v = V.vis, col = (st.vfd && st.vfd.touch) || '#2f8bff'; v.begin('#020610', 0.55);
         const sp = resample(st.spec, 32); v.bars(sp, resample(st.peaks, 32), 40, 60, 770, 300, {segs: 20, gap: 6, color: f => f > 0.8 ? '#ff4fa0' : (f > 0.55 ? '#53f0ff' : col)});
         v.label('EQ · SPECTRUM', 40, 34, 18, '#cfe3ff', 'left', 0.9); v.label('TAP EQ TO CLOSE', 810, 34, 14, '#cfe3ff', 'right', 0.6);
