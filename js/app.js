@@ -10,10 +10,9 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const st = {np: {}, npAt: 0, show: '', vfd: null, t: 0, spec: new Float32Array(64), peaks: new Float32Array(64), levelL: 0, levelR: 0, playing: false, live: false, loud: false,
     title: 'LOWRIDE LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
-  /* Volume: 0–1 is 0–100% and is LINEAR (the old vol² curve made the default 0.8 play at
-     gain 0.64, ~4 dB down, so the meter looked louder than it was). 100% = gain 1.0. Past 1.0
-     is extra makeup gain up to 5× for quiet phone speakers, with a limiter + soft-clip after
-     the GainNode. New visitors start at 100% (not in the boost range). Remembered as etb.vol. */
+  /* Volume: 0–1 is 0–100% and is LINEAR. 100% = unity. Past 1.0 is extra makeup gain up to 5×
+     via a dry GainNode only (no EQ, compressor, or waveshaper in the audible path). New visitors
+     start at 100%. Remembered as etb.vol. */
   const VOL = {
     STEP: 0.05, UNITY: 1, MAX: 1.5, BOOST: 5, ACCENT: '#7EC8E3',
     gain(v) { v = +v; if (!(v > 0)) return 0; if (v <= this.UNITY) return v; return 1 + (v - this.UNITY) / (this.MAX - this.UNITY) * (this.BOOST - 1); },
@@ -29,64 +28,40 @@
   if (DEMO) document.documentElement.classList.add('demo');
   st.viz = -1; if (window.ETB_VIZ) ETB_VIZ.init(st);   // Spectrum Analyzer pattern (-1 = normal display)
 
-  /* ---------------- audio: <audio> → 7-band EQ → makeup gain → (limiter only if boost) → analysers ---------------- */
-  const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;   // the one persistent element (exposed for tests / debugging)
-  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, lim = null, clip = null, meter = null, eq = [], freq = null, wave = null, vfreq = null, vwave = null;
-  let wired = {eq: null, lim: null};
-  function softClipCurve(n) {   // linear until 0.97; only then a gentle ceiling. The old 0.85 tanh colored the music at boost.
-    const c = new Float32Array(n), start = 0.97, ceil = 0.995;
-    for (let i = 0; i < n; i++) {
-      const x = (i / (n - 1)) * 2 - 1, ax = Math.abs(x);
-      const y = ax <= start ? ax : start + (ceil - start) * Math.tanh((ax - start) / Math.max(1e-6, 1 - start));
-      c[i] = (x < 0 ? -1 : 1) * y;
-    }
-    return c;
+  /* ---------------- audio: the <audio> element is the source of truth.
+     createMediaElementSource mutes native element output, so the audible path is the dry
+     tap: mediaSrc → gain → analysers → destination. Zero EQ, compressor, or waveshaper.
+     At 100% and below, gain is just volume. Boost past 100% is the same gain node, up to 5×. */
+  const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none'; window.ETB_AUDIO = au;
+  let ac = null, mediaSrc = null, an = null, anv = null, gain = null, meter = null, freq = null, wave = null, vfreq = null, vwave = null;
+  const AUDIBLE_PATH = 'mediaSrc→gain→anv→an→meter→destination';
+  function unlockPlayback() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // iOS: keep car Bluetooth on A2DP, not HFP/SCO
   }
   function makeAC() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    try { return new Ctx({latencyHint: 'playback', sampleRate: 44100}); } catch (_) {}
-    try { return new Ctx({latencyHint: 'playback'}); } catch (_) { return new Ctx(); }
-  }
-  function cut(node) { if (node) try { node.disconnect(); } catch (_) {} }
-  function limWanted() { return !st.muted && VOL.gain(st.vol) > 1 + 1e-9; }
-  function applyEQGains() { const g = DECKS[2].EQP[st.eqPreset] || DECKS[2].EQP.FLAT; eq.forEach((b, i) => { if (b) b.gain.value = g[i] || 0; }); }
-  function wireGraph() {
-    if (!ac || !mediaSrc || !gain) return;
-    const useLim = limWanted();
-    if (wired.eq === true && wired.lim === useLim) { applyEQGains(); return; }
-    cut(mediaSrc); eq.forEach(cut); cut(gain); cut(lim); cut(clip); cut(anv); cut(an); cut(meter);
-    // Same audible path as before today's volume PRs, at 100% and below: src → 7-band EQ → gain → analysers.
-    // Compressor + near-1.0 clip are inserted only when makeup gain is above unity.
-    mediaSrc.connect(eq[0]); for (let i = 0; i < 6; i++) eq[i].connect(eq[i + 1]); applyEQGains();
-    eq[6].connect(gain);
-    if (useLim) { gain.connect(lim); lim.connect(clip); clip.connect(anv); } else gain.connect(anv);
-    anv.connect(an); an.connect(meter); meter.connect(ac.destination);
-    wired = {eq: true, lim: useLim};
+    try { return new Ctx({latencyHint: 'playback'}); } catch (_) { return new Ctx(); }   // never pass sampleRate — let the device pick a native rate
   }
   function graph() {
-    if (ac) return; ac = makeAC();
+    if (ac) return; unlockPlayback(); ac = makeAC();
     mediaSrc = ac.createMediaElementSource(au);
-    eq = [63, 160, 400, 1000, 2500, 6300, 16000].map(f => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.1; b.gain.value = 0; return b; });
     gain = ac.createGain();
-    lim = ac.createDynamicsCompressor();
-    lim.threshold.value = -1.0; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.16;
-    clip = ac.createWaveShaper(); clip.curve = softClipCurve(4096); clip.oversample = '2x';
     an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.72;
-    // second, fast analyser for the Spectrum Analyzer visualizers (js/viz.js): light smoothing so kicks punch through
     anv = ac.createAnalyser(); anv.fftSize = 4096; anv.smoothingTimeConstant = 0.25; anv.minDecibels = -85; anv.maxDecibels = -18;
-    meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;   // unsmoothed tap for peak/RMS (tests + debug)
+    meter = ac.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0;
+    mediaSrc.connect(gain); gain.connect(anv); anv.connect(an); an.connect(meter); meter.connect(ac.destination);
     freq = new Uint8Array(an.frequencyBinCount); wave = new Uint8Array(an.fftSize); vfreq = new Uint8Array(anv.frequencyBinCount); vwave = new Uint8Array(anv.fftSize);
-    wired = {eq: null, lim: null}; st.sr = ac.sampleRate; applyEQ(); applyVol();
+    st.sr = ac.sampleRate; applyVol();
   }
-  function applyEQ() { wireGraph(); applyEQGains(); }
+  function applyEQ() { /* Stack EQ is display-only. It never enters the audible path. */ }
   function paintVol() {
     const r = document.getElementById('volReadout');
     if (r) { r.textContent = VOL.line(st); r.classList.toggle('boost', VOL.boosting(st)); r.classList.toggle('muted', !!st.muted); }
   }
   function applyVol() {
     const g = st.muted ? 0 : VOL.gain(st.vol);
-    if (gain) { au.volume = 1; gain.gain.value = g; wireGraph(); }   // element stays at unity once the graph owns level
-    else au.volume = Math.min(1, g);                                 // no boost until play() builds the graph (needs a gesture)
+    if (gain) { au.volume = 1; gain.gain.value = g; }
+    else au.volume = Math.min(1, g);
     paintVol();
   }
   VOL.set = function (v, mute) {
@@ -98,90 +73,84 @@
   };
   window.ETB_METER = {
     snapshot() {
-      const out = {vol: st.vol, muted: !!st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st), peak: 0, rms: 0, reduction: (lim && ac && wired.lim) ? lim.reduction : 0, hasGraph: !!ac, sampleRate: ac ? ac.sampleRate : 0, eqPreset: st.eqPreset || 'FLAT', eqInPath: !!(wired && wired.eq), limInPath: !!(wired && wired.lim)};
+      const out = {vol: st.vol, muted: !!st.muted, gain: st.muted ? 0 : VOL.gain(st.vol), boost: VOL.boosting(st), peak: 0, rms: 0, hasGraph: !!ac, sampleRate: ac ? ac.sampleRate : 0, eqPreset: st.eqPreset || 'FLAT', eqInPath: false, limInPath: false, clipInPath: false, path: AUDIBLE_PATH};
       const node = meter || an; if (!node) return out;
       let buf;
       if (node.getFloatTimeDomainData) { buf = new Float32Array(node.fftSize); node.getFloatTimeDomainData(buf); }
       else { const u = new Uint8Array(node.fftSize); node.getByteTimeDomainData(u); buf = Float32Array.from(u, x => (x - 128) / 128); }
       let p = 0, s = 0; for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > p) p = a; s += buf[i] * buf[i]; }
-      out.peak = p; out.rms = Math.sqrt(s / buf.length); return out;
+      out.peak = p; out.rms = Math.sqrt(s / buf.length); out.rawMax = st.rawMax || 0; out.real = !!st.real; return out;
     },
     bands() {
       if (!an || !ac || !an.getFloatFrequencyData) return null;
-      const data = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(data);   // dB
+      const data = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(data);
       const hz = ac.sampleRate / (2 * data.length);
       const band = (lo, hi) => { let s = 0, c = 0; for (let i = 0; i < data.length; i++) { const f = i * hz; if (f >= lo && f < hi && isFinite(data[i])) { s += Math.pow(10, data[i] / 10); c++; } } return c ? s / c : 0; };
       return {sr: ac.sampleRate, bass: band(60, 200), mid: band(500, 2000), high: band(8000, 16000), air: band(12000, 18000)};
     }
   };
-  /* Robust live player: ONE persistent <audio> element (deck skins are visual only).
-     Reconnect only on a real error, ended, or a true stall (no data and no audio for a long time).
-     iOS live Icecast often does not advance currentTime (especially with MediaElementSource), so a
-     currentTime-only watchdog was aborting a healthy stream every ~3–4 s and flipping MP3/AAC. */
+  /* One persistent <audio> element. Never replace src while a session is alive.
+     Reconnect only on a real au.error, or if we want to play and the element is paused after play() failed.
+     Do not flip MP3/AAC. Do not treat a frozen currentTime as a stall (iOS live Icecast often does not advance it). */
   const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []).filter(Boolean);
-  const STALL_MS = 12000;   // true stall only; longer than 3 s so a frozen currentTime is not a reconnect
   const P = {want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, lastBuf: 0, timer: 0, reconnects: 0, starting: false, inflight: null};
   au.preload = 'none';
   function resumeAC() { if (ac && P.want && ac.state !== 'running') ac.resume().catch(() => {}); }
   function bufEnd() { try { const n = au.buffered.length; return n ? au.buffered.end(n - 1) : 0; } catch (_) { return 0; } }
   function markProgress() { P.lastProg = performance.now(); const b = bufEnd(); if (b >= P.lastBuf) P.lastBuf = b; }
-  function audioFlowing() {
-    const node = meter || an; if (!node || !node.getFloatTimeDomainData) return false;
-    try {
-      const buf = new Float32Array(node.fftSize); node.getFloatTimeDomainData(buf);
-      let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
-      return Math.sqrt(s / buf.length) > 1e-5;
-    } catch (_) { return false; }
-  }
+  function hasOpenSession() { return !!(au.src && !au.error); }
   function isHolding() {
     if (!P.want || au.error) return false;
     if (P.starting) return true;
-    if (audioFlowing()) return true;
-    if (st.playing && !au.paused && au.readyState >= 2) return true;          // HAVE_CURRENT_DATA+ and actually playing
-    if (!au.paused && au.readyState >= 3) return true;                         // HAVE_FUTURE_DATA or better
-    if (bufEnd() > P.lastBuf + 0.05) return true;                               // buffer still growing
-    if (au.currentTime > 0 && au.currentTime !== P.lastT && !au.paused) return true;
+    if (hasOpenSession() && (st.playing || !au.paused || au.readyState >= 2)) return true;
     return false;
   }
-  function srcUrl(i) { const u = SOURCES[i]; return u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(); }
-  function startSrc() {
+  function srcUrl(i) { const u = SOURCES[i] || SOURCES[0]; return u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(); }
+  function startSrc(force) {
     if (!P.want) return Promise.resolve();
-    if (P.starting && P.inflight) return P.inflight;                            // do not replace src while play() is in flight
+    if (P.starting && P.inflight) return P.inflight;                 // play() already in flight — do not touch src
+    if (!force && hasOpenSession()) {                                // session still alive — just play(), never a new ?t=
+      return Promise.resolve(au.play()).catch(e => { if (e && e.name === 'AbortError') return; throw e; });
+    }
     P.starting = true; markProgress();
-    au.src = srcUrl(P.src);
+    au.src = srcUrl(0);                                              // always MP3; never flip to AAC
+    P.src = 0;
     const done = () => { P.starting = false; P.inflight = null; };
     P.inflight = Promise.resolve(au.play()).then(r => { markProgress(); done(); return r; }, e => { done(); throw e; });
     return P.inflight;
   }
   async function play() {
     if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
-    P.want = true; graph(); resumeAC();                                         // iOS: resume inside the same tap as play()
-    if (P.starting) { sync(); return; }                                         // play() already in flight
-    if (isHolding()) { sync(); return; }                                        // already holding the live stream — do not set a new ?t=
-    try { await startSrc(); } catch (e) { if (e && e.name === 'AbortError') return; scheduleReconnect('start failed'); }
+    P.want = true; unlockPlayback(); graph(); resumeAC();            // iOS: audioSession + AudioContext.resume in the same tap as play()
+    if (P.starting) { sync(); return; }
+    try {
+      if (hasOpenSession() && !au.error) await startSrc(false);
+      else await startSrc(true);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (au.paused) scheduleReconnect('start failed');
+    }
     sync();
   }
   function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; setStatus(''); sync(); }
   function scheduleReconnect(why) {
-    if (!P.want) return;
-    if (P.starting) return;
-    if (why !== 'error' && why !== 'ended' && isHolding()) return;              // stream is fine; do not show a reconnect loop
+    if (!P.want || P.starting) return;
+    if (why !== 'error' && why !== 'ended' && (isHolding() || (hasOpenSession() && !au.paused))) return;
+    if (why !== 'error' && why !== 'ended' && !au.error && !au.paused) return;
     clearTimeout(P.timer); P.tries++; P.reconnects++;
-    const code = au.error && au.error.code;
-    if (code === 3 || code === 4 || ((why === 'error' || why === 'ended' || code === 2) && P.tries >= 2))
-      P.src = (P.src + 1) % Math.max(1, SOURCES.length);                        // flip MP3/AAC only on a real media error (or two dead connections)
     const wait = Math.min(8000, 1000 * Math.pow(2, Math.min(3, P.tries - 1))) * (0.8 + Math.random() * 0.4);
     setStatus(`Reconnecting… (${why})`);
     P.timer = setTimeout(() => {
       if (!P.want) return;
-      if (isHolding()) { setStatus(''); return; }
-      startSrc().catch(e => { if (!(e && e.name === 'AbortError')) scheduleReconnect('retry failed'); });
+      if (isHolding() || (hasOpenSession() && !au.error && !au.paused)) { setStatus(''); return; }
+      const force = !!(au.error || !hasOpenSession());
+      startSrc(force).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); });
     }, wait);
   }
-  function reconnectNow() {
+  function reconnectNow() {                                          // manual Reconnect key only
     if (P.starting) return;
     P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); graph(); resumeAC();
-    setStatus('Reconnecting…'); startSrc().catch(e => { if (!(e && e.name === 'AbortError')) scheduleReconnect('retry failed'); }); sync();
+    setStatus('Reconnecting…'); startSrc(true).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); }); sync();
   }
   au.addEventListener('playing', () => { st.playing = true; P.tries = 0; markProgress(); setStatus(''); sync(); });
   au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; markProgress(); } });
@@ -190,14 +159,15 @@
   au.addEventListener('canplay', markProgress);
   au.addEventListener('error', () => { if (P.want && !P.starting) scheduleReconnect('error'); });
   au.addEventListener('ended', () => { if (P.want && !P.starting) scheduleReconnect('ended'); });
-  au.addEventListener('pause', () => { if (P.want && !au.ended && document.visibilityState === 'visible' && au.error) scheduleReconnect('paused'); });
-  setInterval(() => {   // stall watchdog: only a true stall (no buffer growth, no audio, not playing with data)
+  // If we still want playback and the element paused without an error (iOS interrupt), resume play() on the SAME src.
+  setInterval(() => {
     if (!P.want || P.starting || document.visibilityState !== 'visible') return;
-    if (isHolding() || audioFlowing()) { markProgress(); return; }
-    if (performance.now() - P.lastProg > STALL_MS) scheduleReconnect('stalled');
-  }, 1000);
-  addEventListener('online', () => { if (P.want && (au.error || (!isHolding() && performance.now() - P.lastProg > STALL_MS))) reconnectNow(); });
-  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; } };
+    if (au.error) { scheduleReconnect('error'); return; }
+    if (au.paused && hasOpenSession()) au.play().catch(() => {});
+  }, 2000);
+  addEventListener('online', () => { if (P.want && au.error) scheduleReconnect('error'); });
+  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play3' };
+
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
     navigator.mediaSession.setActionHandler('play', () => play());
