@@ -8,7 +8,6 @@
     prev: '<svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>', next: '<svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>',
     repeat: '<svg viewBox="0 0 24 24"><path d="M5 9a4 4 0 0 1 4-4h9l-2.5-2.5M19 15a4 4 0 0 1-4 4H6l2.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     shuffle: '<svg viewBox="0 0 24 24"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    mic: '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     spk: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     muted: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
   };
@@ -27,8 +26,8 @@
       ['play', `<span class="i pp">${ic.play}${ic.pause}</span>`, 'Play / pause video', 'home'], ['disp', '<em>▭</em><small>DISP</small>', 'Show / hide info'], ['next', `<span class="i">${ic.next}</span>`, 'Next clip'], ['prev', `<span class="i">${ic.prev}</span>`, 'Previous clip']];
     let y = 44; const keys = col.map(c => { const h = c[3] ? 76 : 50, k = key(c[0], 22, y, 64, h, kc + (c[3] ? ' ' + c[3] : ''), c[1], c[2]); y += h + 10; return k; }).join('');
     const bar = [['play', `<span class="i pp">${ic.play}${ic.pause}</span>`, 'Play / pause'], ['prev', ic.prev, 'Previous clip'], ['next', ic.next, 'Next clip'],
-      ['loop', ic.repeat, 'Loop playlist'], ['shuffle', ic.shuffle, 'Shuffle'], ['req', ic.mic, 'Request a song']]
-      .map((b, i) => `<button class="k vb${i === 5 ? ' last' : ''}" data-vact="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('');
+      ['loop', ic.repeat, 'Loop playlist'], ['shuffle', ic.shuffle, 'Shuffle']]
+      .map((b, i, a) => `<button class="k vb${i === a.length - 1 ? ' last' : ''}" data-vact="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('');
     return `<div class="face" style="width:${W}px;height:${H}px"><div class="plate ${plate}" style="height:${H}px">
       <i class="lip top"></i><div class="slot thin" style="left:150px;top:16px;width:600px"></div><div class="silk tiny" style="left:790px;top:14px">${model}</div>
       ${keys}
@@ -77,7 +76,6 @@
     else if (a === 'next') next(1); else if (a === 'prev') next(-1);
     else if (a === 'loop') S.loop = !S.loop; else if (a === 'shuffle') S.shuffle = !S.shuffle;
     else if (a === 'disp') S.overlay = !S.overlay;
-    else if (a === 'req') document.getElementById('requests')?.scrollIntoView({behavior: 'smooth'});
     sync();
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) V.pause(); else if (S.wanted && S.list.length) V.play().catch(() => {}); });

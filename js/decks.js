@@ -1,7 +1,7 @@
 /* Deck skins. Each skin: faceplate markup in a fixed design space (scaled as one unit, so nothing is ever
    stretched), the VFD canvases it owns, and a draw(st) that renders those canvases every frame. */
 (function () {
-  const PRESETS = [['LIVE', 'live'], ['SCHED', 'schedule'], ['REQ', 'requests'], ['RECENT', 'recent'], ['MAP', 'map'], ['SOCIAL', 'socials']];
+  const PRESETS = [['LIVE', 'live'], ['SCHED', 'schedule'], ['RECENT', 'recent'], ['MAP', 'map'], ['SOCIAL', 'socials']];
   const btn = (act, x, y, w, h, cls, inner, label) =>
     `<button class="k ${cls}" data-act="${act}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" aria-label="${label || act}">${inner || ''}</button>`;
   const cv = (id, x, y, w, h) => `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><canvas data-vfd="${id}" data-w="${w}" data-h="${h}"></canvas><i class="glass"></i></div>`;
@@ -31,7 +31,7 @@
         ${btn('mute', 30, 182, 72, 34, 'key dark', '<em>MUTE</em>', 'Mute')}
         ${btn('mode', 108, 182, 72, 34, 'key dark', '<em>MODE</em>', 'Next deck')}
         ${cv('main', 232, 46, 622, 166)}
-        ${PRESETS.map((p, i) => btn('preset' + (i + 1), 236 + i * 104, 226, 96, 44, 'key fkey', `<em>F${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0])).join('')}
+        ${PRESETS.map((p, i) => { const n = PRESETS.length, w = 96, x0 = 236, x1 = 852, step = n > 1 ? (x1 - x0 - w) / (n - 1) : 0; return btn('preset' + (i + 1), x0 + i * step, 226, w, 44, 'key fkey', `<em>F${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0]); }).join('')}
         ${btn('volup', 878, 62, 96, 74, 'rubber green tall', '<em>VOL ▲</em>', 'Volume up')}
         ${btn('voldn', 878, 146, 96, 74, 'rubber green tall', '<em>VOL ▼</em>', 'Volume down')}
         <div class="silk tiny" style="left:886px;top:236px">ET DIGITAL</div>
@@ -56,7 +56,7 @@
         v.seg(hhmm(), 196, 34, 58, green); v.label(st.live ? 'ON AIR' : 'NOW PLAYING', 420, 64, 16, amber);
       }
       // preset boxes inside the glass (lit = current section)
-      PRESETS.forEach((p, i) => { const bx = 168 + i * 72; v.box(bx, 112, 64, 22, green, i === st.section ? 1 : 0.35); v.label(`F${i + 1} ${p[0]}`, bx + 32, 123, 12, green, 'center', i === st.section ? 1 : 0.45); });
+      PRESETS.forEach((p, i) => { const n = PRESETS.length, w = 64, x0 = 168, x1 = 592, step = n > 1 ? (x1 - x0 - w) / (n - 1) : 0, bx = x0 + i * step; v.box(bx, 112, w, 22, green, i === st.section ? 1 : 0.35); v.label(`F${i + 1} ${p[0]}`, bx + w / 2, 123, 12, green, 'center', i === st.section ? 1 : 0.45); });
       // right: small amber volume + listener counter
       v.label('VOL', 548, 150, 11, amber, 'left', 0.9); v.seg(st.muted ? 'MU' : String(Math.round(st.vol * 40)).padStart(2, '0'), 576, 140, 18, amber, {lw: 2.2});
       v.label('LISTENERS', 168, 152, 11, cyan, 'left', 0.9); v.seg(String(st.listeners).padStart(5, ' '), 236, 140, 18, cyan, {lw: 2.2});
@@ -74,7 +74,7 @@
         <i class="lip top"></i>
         <div class="slot" style="left:150px;top:26px;width:700px"></div>
         <div class="silk" style="left:470px;top:50px">MULTI-DISC CONTROL · ET-9000</div>
-        ${PRESETS.map((p, i) => btn('preset' + (i + 1), 262 + i * 100, 74, 88, 40, 'key gunkey', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0])).join('')}
+        ${PRESETS.map((p, i) => { const n = PRESETS.length, w = 88, x0 = 262, x1 = 850, step = n > 1 ? (x1 - x0 - w) / (n - 1) : 0; return btn('preset' + (i + 1), x0 + i * step, 74, w, 40, 'key gunkey', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0]); }).join('')}
         <div class="silk" style="left:40px;top:118px">VOLUME</div>
         <div class="pad" style="left:36px;top:140px">
           ${btn('volup', 62, 0, 76, 58, 'padk up', '<em>FRONT ▲</em>', 'Volume up')}
@@ -87,9 +87,8 @@
         <div class="silk" style="left:146px;top:404px">SOURCE / PWR</div>
         ${cv('main', 252, 128, 612, 250)}
         ${btn('mode', 888, 140, 76, 40, 'key gunkey sm', '<em>DECK</em>', 'Next deck')}
-        ${btn('preset5', 888, 192, 76, 40, 'key gunkey sm', '<em>MAP</em>', 'Listener map')}
-        ${btn('preset3', 888, 244, 76, 40, 'key gunkey sm', '<em>REQ</em>', 'Request a song')}
-        ${btn('disp', 888, 296, 76, 40, 'key gunkey sm', '<em>DISP</em>', 'Display mode')}
+        ${btn('preset4', 888, 192, 76, 40, 'key gunkey sm', '<em>MAP</em>', 'Listener map')}
+        ${btn('disp', 888, 244, 76, 40, 'key gunkey sm', '<em>DISP</em>', 'Display mode')}
         ${[['DISP', 'disp'], ['SCAN', 'preset2'], ['LIST', 'preset4'], ['A−', 'voldn'], ['A+', 'volup'], ['MUTE', 'mute']].map((b, i) =>
           btn(b[1], 262 + i * 100, 400, 88, 34, 'key gunkey soft', `<em>${b[0]}</em>`, b[0])).join('')}
         ${brand(712, 452, 'LOWRIDE LIFE RADIO')}
@@ -160,11 +159,11 @@
           ${btn('volup', 24, 92, 86, 70, 'rocker up', '<em>▲</em>', 'Volume up')}
           ${btn('voldn', 24, 166, 86, 70, 'rocker dn', '<em>▼</em>', 'Volume down')}
           <div class="silk dark small" style="left:124px;top:96px">DISC TITLE MEMORY</div>
-          ${PRESETS.map((p, i) => btn('preset' + (i + 1), 286 + (i % 3) * 72, 100 + Math.floor(i / 3) * 74, 64, 56, 'key dark3', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0])).join('')}
+          ${PRESETS.map((p, i) => { const cols = 3, row = Math.floor(i / cols), col = i % cols, inRow = Math.min(cols, PRESETS.length - row * cols), full = cols * 64 + (cols - 1) * 8, rowW = inRow * 64 + (inRow - 1) * 8, x0 = 286 + (full - rowW) / 2; return btn('preset' + (i + 1), x0 + col * 72, 100 + row * 74, 64, 56, 'key dark3', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0]); }).join('')}
           ${cv('cd', 512, 96, 456, 132)}
           ${brand(780, 236, 'CD HEAD UNIT · ET-5500', 'dark')}
           ${btn('disp', 124, 120, 140, 44, 'key teal', '<em>DISP / MODE</em>', 'Display mode')}
-          ${btn('preset3', 124, 176, 140, 44, 'key teal', '<em>REQUEST</em>', 'Request a song')}
+          ${btn('preset5', 124, 176, 140, 44, 'key teal', '<em>FOLLOW</em>', 'Follow')}
         </div>`;
     },
     draw(V, st) {
@@ -236,8 +235,8 @@
           <div class="ts-prog"><small data-ts="elapsed">00'00"</small><i><b data-ts="bar"></b></i></div>
           <div class="ts-bar">
             ${[['play', `<span class="ico">${ICON.play}${ICON.pause}</span>`, 'Play / pause'], ['dispprev', I.prev, 'Previous screen'], ['disp', I.next, 'Next screen'],
-               ['reconnect', I.repeat, 'Reconnect stream'], ['preset5', I.shuffle, 'Listener map'], ['preset3', I.mic, 'Request a song']]
-              .map((b, i) => `<button class="k tb${i === 5 ? ' last' : ''}" data-act="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('')}
+               ['reconnect', I.repeat, 'Reconnect stream'], ['preset4', I.shuffle, 'Listener map']]
+              .map((b, i, a) => `<button class="k tb${i === a.length - 1 ? ' last' : ''}" data-act="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('')}
           </div>
           <div class="ts-vis" data-ts="vis"><canvas data-vfd="vis" data-w="850" data-h="440"></canvas></div>
           <i class="glass big"></i>

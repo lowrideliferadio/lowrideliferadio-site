@@ -18,7 +18,6 @@ window.ETB_DEMO = p => {
       theme: {scheme: 'candy-purple', accent: '#2f8bff', accent2: '#ff4fa0', bg: '#07050b'}, decks: {enabled: ['nightrider', 'multicd', 'stack', 'touch'], default: 'nightrider'},
       video: {enabled: true, loop: true, shuffle: false}},
     '/api/public/videos': [{id: 1, title: 'Placeholder clip 1 — Sunset cruise', src: 'assets/demo/clip1.mp4', poster: 'assets/demo/clip1.jpg'},
-      {id: 2, title: 'Placeholder clip 2 — Car show', src: 'assets/demo/clip2.mp4', poster: 'assets/demo/clip2.jpg'}],
-    '/api/requestable': [{id: 1, title: 'Candy Paint Sundays', artist: 'Slow & Low Crew'}, {id: 2, title: 'Midnight Hop', artist: 'Hydraulic Soul'}, {id: 3, title: 'Laid Back Lane', artist: 'Velvet Tone'}]
+      {id: 2, title: 'Placeholder clip 2 — Car show', src: 'assets/demo/clip2.mp4', poster: 'assets/demo/clip2.jpg'}]
   })[p] || {};
 };
