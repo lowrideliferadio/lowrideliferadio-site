@@ -7,9 +7,10 @@
   const cv = (id, x, y, w, h) => `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><canvas data-vfd="${id}" data-w="${w}" data-h="${h}"></canvas><i class="glass"></i></div>`;
   const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>E.T.TATTOO</b><small>${model}</small></span></div>`;
   const ICON = {play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'};
-  const VIZK = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D'], VIZN = ['Space Producer', 'Type-A', 'Type-B', 'Type-C bar meter', 'Type-D'];
-  // the five Spectrum Analyzer keys (js/viz.js), laid out as one row on every deck
-  const vizRow = (x0, y0, w, h, gap, cls = '') => VIZK.map((t, i) => btn('viz' + (i + 1), x0 + i * (w + gap), y0, w, h, 'key vizk ' + cls, `<em>${t}</em><i class="lamp"></i>`, 'Spectrum analyzer: ' + VIZN[i])).join('');
+  const VIZK = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D', 'CHROME', 'HYDRO', 'NEEDLE', 'VINYL', 'CANDY'];
+  const VIZN = ['Space Producer', 'Type-A', 'Type-B', 'Type-C bar meter', 'Type-D', 'Chrome spectrum bars', 'Hydraulic bounce EQ', 'Neon dash VU needles', 'Vinyl-groove ripple', 'Candy-paint particle burst'];
+  // Spectrum Analyzer keys (js/viz.js): row 0 = original five, row 1 = the five lowrider patterns, same layout on every deck
+  const vizRow = (x0, y0, w, h, gap, cls = '', row = 0) => VIZK.slice(row * 5, row * 5 + 5).map((t, i) => btn('viz' + (row * 5 + i + 1), x0 + i * (w + gap), y0, w, h, 'key vizk ' + cls, `<em>${t}</em><i class="lamp"></i>`, 'Spectrum analyzer: ' + VIZN[row * 5 + i])).join('');
   const vizOn = (V, k, st, root, W, H) => { if (!window.ETB_VIZ) return false; ETB_VIZ.keys(root, st); if (st.viz < 0 || !V[k]) return false; ETB_VIZ.draw(V[k], st, W, H); return true; };
   const cyc = st => (st.title || '').toUpperCase();
   const scroll = (txt, n, t, speed = 4.2) => {   // marquee for segment displays
@@ -39,13 +40,13 @@
       return `<div class="plate night">
         <i class="lip top"></i><i class="led red" style="left:214px;top:22px"></i>
         <div class="silk tiny" style="left:30px;top:234px">MULTI-COLOUR VFD RECEIVER</div><div class="silk tiny" style="left:30px;top:248px">4×50W · ET-7000</div>
-        ${vizRow(232, 5, 88, 37, 4)}
+        ${vizRow(232, 3, 88, 21, 4, 'compact')}${vizRow(232, 25, 88, 21, 4, 'compact', 1)}
         ${brand(700, 7, 'LOWRIDE LIFE RADIO', 'sm')}
         ${btn('play', 30, 74, 150, 92, 'rubber blue big', `<span class="ico">${ICON.play}${ICON.pause}</span><em>SOURCE</em>`, 'Play / pause')}
         ${btn('disp', 120, 22, 70, 36, 'rubber green', '<em>DISP</em>', 'Display mode')}
         ${btn('mute', 30, 182, 72, 34, 'key dark', '<em>MUTE</em>', 'Mute')}
         ${btn('mode', 108, 182, 72, 34, 'key dark', '<em>MODE</em>', 'Next deck')}
-        ${cv('main', 232, 46, 622, 166)}
+        ${cv('main', 232, 48, 622, 164)}
         ${PRESETS.map((p, i) => { const n = PRESETS.length, w = 96, x0 = 236, x1 = 852, step = n > 1 ? (x1 - x0 - w) / (n - 1) : 0; return btn('preset' + (i + 1), x0 + i * step, 226, w, 44, 'key fkey', `<em>F${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0]); }).join('')}
         ${btn('volup', 878, 62, 96, 74, 'rubber green tall', '<em>VOL ▲</em>', 'Volume up')}
         ${btn('voldn', 878, 146, 96, 74, 'rubber green tall', '<em>VOL ▼</em>', 'Volume down')}
@@ -53,8 +54,8 @@
       </div>`;
     },
     draw(V, st, root) {
-      if (vizOn(V, 'main', st, root, 622, 166)) return;   // SPACE / TYPE A-D keys
-      const v = V.main, W = 622, H = 166, t = st.t; v.begin('#020406');
+      if (vizOn(V, 'main', st, root, 622, 164)) return;   // SPACE / TYPE A-D + five lowrider keys
+      const v = V.main, W = 622, H = 164, t = st.t; v.begin('#020406');
       const blue = '#2f9bff', cyan = '#53f0ff', green = (st.vfd && st.vfd.nightrider) || '#6dff8a', amber = '#ffb84a', pink = '#ff4fa0';
       // left: arc level meter (L/R) like a sweep tachometer
       v.arc(st.levelL, 92, 118, 62, 76, Math.PI * 1.02, Math.PI * 1.75, {n: 18, color: f => f > 0.82 ? pink : (f > 0.6 ? cyan : blue)});
@@ -108,8 +109,8 @@
         ${[['DISP', 'disp'], ['SCAN', 'preset2'], ['LIST', 'preset4'], ['A−', 'voldn'], ['A+', 'volup'], ['MUTE', 'mute']].map((b, i) =>
           btn(b[1], 262 + i * 100, 400, 88, 34, 'key gunkey soft', `<em>${b[0]}</em>`, b[0])).join('')}
         ${brand(736, 452, 'LOWRIDE LIFE RADIO')}
-        ${vizRow(262, 446, 84, 44, 4)}
-        <div class="silk tiny" style="left:262px;top:500px">13-BAND SPECTRUM · GRAPHIC DOT MATRIX · SPECTRUM ANALYZER</div>
+        ${vizRow(262, 442, 84, 26, 4, 'compact')}${vizRow(262, 471, 84, 26, 4, 'compact', 1)}
+        <div class="silk tiny" style="left:262px;top:502px">13-BAND SPECTRUM · GRAPHIC DOT MATRIX · SPECTRUM ANALYZER</div>
       </div>`;
     },
     draw(V, st, root) {
@@ -179,10 +180,10 @@
           <div class="silk dark small" style="left:124px;top:96px">DISC TITLE MEMORY</div>
           ${PRESETS.map((p, i) => { const cols = 3, row = Math.floor(i / cols), col = i % cols, inRow = Math.min(cols, PRESETS.length - row * cols), full = cols * 64 + (cols - 1) * 8, rowW = inRow * 64 + (inRow - 1) * 8, x0 = 286 + (full - rowW) / 2; return btn('preset' + (i + 1), x0 + col * 72, 100 + row * 74, 64, 56, 'key dark3', `<em class="num">${i + 1}</em><small>${p[0]}</small>`, 'Preset ' + (i + 1) + ': ' + p[0]); }).join('')}
           ${cv('cd', 512, 96, 456, 132)}
-          ${brand(780, 236, 'CD HEAD UNIT · ET-5500', 'dark')}
+          ${brand(780, 248, 'CD HEAD UNIT · ET-5500', 'dark')}
           ${btn('disp', 124, 120, 140, 44, 'key teal', '<em>DISP / MODE</em>', 'Display mode')}
           ${btn('preset5', 124, 176, 140, 44, 'key teal', '<em>FOLLOW</em>', 'Follow')}
-          ${vizRow(124, 240, 122, 40, 8, 'silv')}
+          ${vizRow(124, 230, 122, 26, 8, 'silv compact')}${vizRow(124, 259, 122, 26, 8, 'silv compact', 1)}
         </div>`;
     },
     draw(V, st, root) {
@@ -259,7 +260,7 @@
               .map((b, i, a) => `<button class="k tb${i === a.length - 1 ? ' last' : ''}" data-act="${b[0]}" aria-label="${b[2]}">${b[1]}</button>`).join('')}
           </div>
           <div class="ts-vis" data-ts="vis"><canvas data-vfd="vis" data-w="850" data-h="440"></canvas></div>
-          ${vizRow(30, 272, 92, 34, 8, 'soft')}
+          ${vizRow(30, 262, 92, 28, 8, 'soft')}${vizRow(30, 294, 92, 28, 8, 'soft', 1)}
           <i class="glass big"></i>
         </div>
         ${brand(410, 494, 'LOWRIDE LIFE RADIO', 'sm')}

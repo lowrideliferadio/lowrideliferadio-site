@@ -387,6 +387,11 @@ html,body{max-width:100%;overflow-x:hidden}
 .key.vizk.soft::before,.plate.tex .key.vizk.soft::after{display:none}
 .key.vizk.soft em{font-size:13px;color:#e8f6ff}.key.vizk.soft[aria-pressed=true]{background:linear-gradient(#7EC8E3a0,#1f6fb580);box-shadow:inset 0 0 0 1px #d8f4ff,0 0 12px #7EC8E390}
 .skin-gun .key.vizk em{font-size:12px}
+.key.vizk.compact{gap:0}
+.key.vizk.compact em{font:800 9px/1 Orbitron;letter-spacing:.05em}
+.key.vizk.compact i.lamp{bottom:2px;left:8px;right:8px}
+.key.vizk.silv.compact em{font-size:10px;color:#1d3a4a}
+.key.vizk.soft.compact em{font-size:11px}
 /* ---- F4 listener globe (three.js Earth in space; atlas image is the no-WebGL fallback) ---- */
 .atlas.globe-mode .atlas-map{display:none}
 .atlas:not(.globe-mode) .globe{display:none}

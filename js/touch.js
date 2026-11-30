@@ -2,12 +2,12 @@
    on a 390 px screen. On touch screens every tap on a deck is routed to the NEAREST key (within REACH px of
    its edge), which gives each key the whole surrounding area as its hit-zone instead of its drawn outline.
    A tap on the display glass itself (not on a key) flips to the next Spectrum Analyzer pattern
-   (normal → SPACE → TYPE A → B → C → D → normal), so the visualizers never need a magnifying glass.
+   (normal → SPACE → TYPE A-D → CHROME → HYDRO → NEEDLE → VINYL → CANDY → normal), so the visualizers never need a magnifying glass.
 
    iPhone Safari: a tap only becomes a "click" when the tapped element is clickable. The keys are
    pointer-events:none on phones, so the tap lands on the faceplate <div>; a click listener on `document`
    does NOT make that div clickable, so iOS fired no click at all and no deck key worked (SOURCE, DISP,
-   SPACE / TYPE A-D, MUTE, VOL). The listener now sits on the deck elements themselves and the faceplate
+   SPACE / TYPE A-D / CHROME-CANDY, MUTE, VOL). The listener now sits on the deck elements themselves and the faceplate
    has cursor:pointer (css), which is what WebKit needs to turn the tap into a click. */
 (function () {
   if (!matchMedia('(pointer:coarse)').matches) return;
