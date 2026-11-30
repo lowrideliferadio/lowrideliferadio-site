@@ -408,12 +408,37 @@
     : p.startsWith('/api/public/videos') ? [] : null;
   const get = p => PRE ? (PRE_DATA(p) ? Promise.resolve(PRE_DATA(p)) : Promise.reject('prelaunch')) : DEMO ? Promise.resolve(window.ETB_DEMO(p)) : fetch(C.api + p).then(r => r.ok ? r.json() : Promise.reject(r.status));
   const PLAYER_DEF_512 = 'assets/icon-512.png?v=20261129', PLAYER_DEF_192 = 'assets/icon-192.png?v=20261129';
-  const MINI_DEF_WEBP = 'assets/mini-logo.webp?v=20261128b', MINI_DEF_PNG = 'assets/mini-logo.png?v=20261128b';
-  let PLAYER_ART = '';   // studio Player Logo (_player); empty = today's skull on lock screen + #mini
+  const STATION_ART = 'assets/now-logo-428.png?v=20261129-art5';
+  let PLAYER_ART = '';   // studio Player Logo (_player); fallback when a track has no art
+  let TRACK_ART = '';    // live /api/art/{id} of the song on air
   function artBust(u) { if (!u) return u; if (/[?&]v=/.test(u)) return u; return u + (u.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent((u.split('/').pop() || 'art').split('?')[0]); }
   function artType(u) { return /\.png(\?|$)/i.test(u) ? 'image/png' : /\.webp(\?|$)/i.test(u) ? 'image/webp' : 'image/jpeg'; }
+  function absArt(u) { if (!u) return u; return /^https?:/i.test(u) ? u : (C.api + u); }
+  function trackArtUrl(n) {
+    if (n && n.art) {
+      const b = absArt(n.art);
+      return b + (b.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent([n.title || '', n.artist || '', String(n.duration || '')].join('|'));
+    }
+    return PLAYER_ART ? artBust(PLAYER_ART) : STATION_ART;
+  }
+  function fadeBoxArt(box, url) {
+    if (!box || !url) return;
+    const cur = box.querySelector('img.art-show') || box.querySelector('img');
+    if (cur && (cur.dataset.art === url || cur.getAttribute('src') === url)) return;
+    const next = document.createElement('img');
+    next.alt = ''; next.className = 'art-show'; next.dataset.art = url; next.style.opacity = '0';
+    const go = () => {
+      next.style.opacity = '1';
+      setTimeout(() => { [...box.querySelectorAll('img')].forEach(i => { if (i !== next) i.remove(); }); }, 450);
+    };
+    next.onload = go;
+    next.onerror = () => { if (next.dataset.art !== STATION_ART) { next.dataset.art = STATION_ART; next.src = STATION_ART; } };
+    box.appendChild(next);
+    next.src = url;
+    if (next.complete && next.naturalWidth) go();
+  }
   function playerArtwork() {
-    const u = PLAYER_ART ? artBust(PLAYER_ART) : '';
+    const u = TRACK_ART || (PLAYER_ART ? artBust(PLAYER_ART) : '');
     return u
       ? [{src: u, sizes: '512x512', type: artType(u)}, {src: u, sizes: '192x192', type: artType(u)}]
       : [{src: PLAYER_DEF_512, sizes: '512x512', type: 'image/png'}, {src: PLAYER_DEF_192, sizes: '192x192', type: 'image/png'}];
@@ -421,25 +446,19 @@
   function applyMediaArt() {
     if (!('mediaSession' in navigator && window.MediaMetadata)) return;
     const n = st.np || {};
-    navigator.mediaSession.metadata = new MediaMetadata({title: n.title || C.station, artist: n.artist || C.tagline, album: C.station, artwork: playerArtwork()});
+    navigator.mediaSession.metadata = new MediaMetadata({title: n.title || C.station, artist: n.artist || C.tagline, album: n.album || C.station, artwork: playerArtwork()});
   }
-  function applyMiniArt() {
-    const img = document.querySelector('#mini .mini-art img'), source = document.querySelector('#mini .mini-art source');
-    if (!img) return;
-    if (PLAYER_ART) {
-      const u = artBust(PLAYER_ART);
-      if (source) { if (/\.webp(\?|$)/i.test(PLAYER_ART)) source.type = 'image/webp'; else source.removeAttribute('type'); source.srcset = u; }
-      img.onerror = () => { img.onerror = null; PLAYER_ART = ''; applyMiniArt(); applyMediaArt(); };
-      if (img.getAttribute('src') !== u) img.src = u;
-    } else {
-      if (source) { source.type = 'image/webp'; source.srcset = MINI_DEF_WEBP; }
-      if (img.getAttribute('src') !== MINI_DEF_PNG) img.src = MINI_DEF_PNG;
-    }
+  function applyPlayerArt() {
+    fadeBoxArt($('#npArt'), TRACK_ART || STATION_ART);
+    fadeBoxArt($('#miniArt') || document.querySelector('#mini .mini-art'), TRACK_ART || (PLAYER_ART ? artBust(PLAYER_ART) : STATION_ART));
+    applyMediaArt();
   }
+  function applyMiniArt() { applyPlayerArt(); }
   function setNP(d) {
     st.live = !!d.live; st.listeners = d.listeners || 0;
     const n = d.now || {}; st.title = [n.artist, n.title].filter(Boolean).join(' - ') || C.station; st.np = n; st.npAt = Date.now() / 1000; st.show = d.show || '';
-    applyMediaArt();
+    TRACK_ART = (n && n.art) ? trackArtUrl(n) : '';
+    applyPlayerArt();
     $('#npTitle').textContent = n.title || C.station; $('#npArtist').textContent = n.artist || C.tagline;
     $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');

@@ -117,8 +117,8 @@ html:not(.onair) .onair-pill{opacity:.4}
 
 /* now-playing strip + big mobile controls */
 .np{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px;border-radius:var(--radius-card);background:#0d0b14cc;border:var(--line-w) solid var(--line);font-family:var(--font-np)}
-.art{flex:0 0 58px;height:58px;border-radius:8px;overflow:hidden;background:#000;display:grid;place-items:center}
-.art picture,.art img{width:100%;height:100%;display:block;object-fit:contain}
+.art{position:relative;flex:0 0 58px;height:58px;border-radius:8px;overflow:hidden;background:#000}
+.art img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:1;transition:opacity .45s ease}
 .meta{flex:1;min-width:0}.meta small{font:700 10px var(--font-head);letter-spacing:.18em;color:var(--pink)}
 .meta b{display:block;font-size:var(--fs-np);font-weight:var(--fw-np);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta span{color:var(--mute);font-size:14px}
 .lis{text-align:right}.lis b{display:block;font:800 20px Orbitron;color:#7fd0ff;text-shadow:0 0 10px #2f8bff}.lis small{font-size:10px;letter-spacing:.2em;color:var(--mute)}
@@ -289,7 +289,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .pgrid b{color:#7dffa0;text-shadow:0 0 6px #3dff7a;font-size:15px}
 .mini{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;border-radius:16px;
   background:linear-gradient(#1a1722f2,#0d0b14f2);border:1px solid #ffffff22;box-shadow:0 10px 30px #000c;backdrop-filter:blur(10px)}
-.mini-art{flex:0 0 44px;height:44px;border-radius:50%;overflow:hidden;background:transparent}.mini-art img{display:block;width:44px;height:44px;object-fit:contain;border-radius:50%}
+.mini-art{position:relative;flex:0 0 44px;height:44px;border-radius:8px;overflow:hidden;background:#000}.mini-art img{position:absolute;inset:0;display:block;width:44px;height:44px;object-fit:cover;border-radius:8px;opacity:1;transition:opacity .45s ease}
 .mini-t{flex:1;min-width:0}.mini-t b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini-t span{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini-k{flex:0 0 48px;height:48px;border-radius:50%;border:1px solid #ffffff26;background:#1c1926;color:#cfe3ff;font:700 22px Rajdhani}
 .mini-k.play{background:radial-gradient(90% 80% at 50% 30%,#8cc8ff,#2a7dff 50%,#0b2f9a);border:0;box-shadow:0 0 16px #2f7dff80}
