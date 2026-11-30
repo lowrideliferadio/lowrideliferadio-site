@@ -425,14 +425,20 @@
     if (!box || !url) return;
     const cur = box.querySelector('img.art-show') || box.querySelector('img');
     if (cur && (cur.dataset.art === url || cur.getAttribute('src') === url)) return;
+    const gen = (box._artGen = (box._artGen || 0) + 1);
     const next = document.createElement('img');
     next.alt = ''; next.className = 'art-show'; next.dataset.art = url; next.style.opacity = '0';
     const go = () => {
+      if (box._artGen !== gen) return;
       next.style.opacity = '1';
-      setTimeout(() => { [...box.querySelectorAll('img')].forEach(i => { if (i !== next) i.remove(); }); }, 450);
+      setTimeout(() => {
+        if (box._artGen !== gen) return;
+        [...box.querySelectorAll('img')].forEach(i => { if (i !== next) i.remove(); });
+        if (!box.contains(next)) box.appendChild(next);
+      }, 450);
     };
     next.onload = go;
-    next.onerror = () => { if (next.dataset.art !== STATION_ART) { next.dataset.art = STATION_ART; next.src = STATION_ART; } };
+    next.onerror = () => { if (box._artGen === gen && next.dataset.art !== STATION_ART) { next.dataset.art = STATION_ART; next.src = STATION_ART; } };
     box.appendChild(next);
     next.src = url;
     if (next.complete && next.naturalWidth) go();
