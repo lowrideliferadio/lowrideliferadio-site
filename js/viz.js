@@ -1,7 +1,7 @@
 /* Spectrum Analyzer visualizers for every car deck — ten patterns.
    Original five in the spirit of a mid-2000s colour-TFT head unit's "Spectrum Analyzer" screen:
    SPACE PRODUCER, TYPE-A, TYPE-B, TYPE-C (bar meters), TYPE-D.
-   Five more lowrider-culture patterns: CHROME SPECTRUM, HYDRAULIC BOUNCE, NEON DASH VU, VINYL GROOVE, CANDY BURST.
+   Five more lowrider-culture patterns: CHROME SPECTRUM, DOLPHIN LCD, NEON DASH VU, VINYL GROOVE, CANDY BURST.
    Original code and art. No third-party trademarks. Vinyl is always a perfect circle. Real station logo only.
    Driven ONLY by the real, lightly smoothed AnalyserNode on the playing stream (st.vfreq / st.vwave from js/app.js):
    32 log bands with per-band auto-gain, fast attack / slower fall, hopping peak-holds, and a kick detector on the low end.
@@ -9,8 +9,8 @@
    Drawn in design pixels through the VFD engine, so it is sharp at any devicePixelRatio. */
 (function () {
   const NAMES = ['SPACE PRODUCER', 'TYPE-A', 'TYPE-B', 'TYPE-C BAR METER', 'TYPE-D',
-    'CHROME SPECTRUM', 'HYDRAULIC BOUNCE', 'NEON DASH VU', 'VINYL GROOVE', 'CANDY BURST'];
-  const KEYS = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D', 'CHROME', 'HYDRO', 'NEEDLE', 'VINYL', 'CANDY'];
+    'CHROME SPECTRUM', 'DOLPHIN LCD', 'NEON DASH VU', 'VINYL GROOVE', 'CANDY BURST'];
+  const KEYS = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D', 'CHROME', 'DOLPHIN', 'NEEDLE', 'VINYL', 'CANDY'];
   const LB = '#7EC8E3', ICE = '#d8f4ff', MID = '#1f6fb5', VIO = '#9a8cff', TEAL = '#5fe0d0', WHITE = '#ffffff';
   const TAU = Math.PI * 2, NB = 32;
   const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -180,8 +180,11 @@
     return (LOGO && LOGO.complete && LOGO.naturalWidth) ? LOGO : null;
   }
   const PART = Array.from({length: 110}, () => ({l: 0, x: 0, y: 0, vx: 0, vy: 0, r: 1, c: 0, a: 0}));
-  const HY = {y: 0, v: 0, lean: 0};
   const VU = {l: 0, r: 0};
+  function safeArea(W, H, u) {
+    const top = 20 * u, bot = H >= 340 ? 248 : H - 5 * u;
+    return {top, bot, mid: (top + bot) / 2, h: bot - top, left: 8 * u, right: W - 8 * u};
+  }
 
   /* 6. CHROME SPECTRUM — polished chrome 3-D bars, candy under-glow, hopping peak caps */
   function chrome(x, W, H, u) {
@@ -190,7 +193,8 @@
     x.fillStyle = g; x.fillRect(0, 0, W, H);
     const vg = x.createRadialGradient(W * 0.5, H * 0.2, 8, W * 0.5, H * 0.2, W * 0.55);
     vg.addColorStop(0, `rgba(255,210,74,${0.05 + 0.18 * A.K})`); vg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
-    const n = 20, L = 14 * u, Rr = W - 14 * u, top = 26 * u, base = H - 16 * u, gap = 3.2 * u, bw = (Rr - L - gap * (n - 1)) / n, depth = Math.max(3, 5 * u);
+    const S = safeArea(W, H, u), n = 20, L = 14 * u, Rr = W - 14 * u, top = S.top + 8 * u, base = S.bot - 8 * u, gap = 3.2 * u, bw = (Rr - L - gap * (n - 1)) / n, depth = Math.max(3, Math.min(5 * u, (top - 17 * u) * 0.8));
+    x.save(); x.beginPath(); x.rect(0, S.top, W, S.bot - S.top); x.clip();
     for (let i = 0; i < n; i++) {
       const fi = (i + 0.5) / n, lv = band(fi), pk = peak(fi), h = Math.max(2 * u, lv * (base - top)), X = L + i * (bw + gap), Y = base - h, col = CANDY[i % CANDY.length];
       x.globalAlpha = 0.18 + 0.55 * lv; x.fillStyle = col; x.fillRect(X - 1, base, bw + 2, Math.max(2 * u, (6 + 14 * lv + 10 * A.K) * u));
@@ -205,57 +209,228 @@
       if (A.real) { const py = base - Math.max(2 * u, pk * (base - top)) - 3 * u; x.fillStyle = '#fff'; x.shadowColor = col; x.shadowBlur = 6 * u; x.fillRect(X, py, bw, 2.2 * u); x.shadowBlur = 0; }
     }
     x.globalAlpha = 0.35; x.fillStyle = '#c9d0da'; x.fillRect(L, base + 1, Rr - L, 1.2 * u); x.globalAlpha = 1;
+    x.restore();
   }
 
-  /* 7. HYDRAULIC BOUNCE — generic custom coupe hops on the kick; rams follow the EQ */
-  function hydro(x, W, H, u, st, dt) {
+  /* 7. DOLPHIN LCD — original late-90s head-unit OEL/LCD (no trademarks): pixel dolphin
+     jumps the waves on the kick, segmented spectrum + L/R meters, 5×7 readouts, smoked glass. */
+  const DOL = {art: null, jump: 0, x: 0.18, dir: 1, splash: 0};
+  const PX = {
+    A:['01110','10001','10001','11111','10001','10001','10001'], B:['11110','10001','10001','11110','10001','10001','11110'],
+    C:['01110','10001','10000','10000','10000','10001','01110'], D:['11110','10001','10001','10001','10001','10001','11110'],
+    E:['11111','10000','10000','11110','10000','10000','11111'], F:['11111','10000','10000','11110','10000','10000','10000'],
+    G:['01110','10001','10000','10111','10001','10001','01111'], H:['10001','10001','10001','11111','10001','10001','10001'],
+    I:['01110','00100','00100','00100','00100','00100','01110'], J:['00111','00010','00010','00010','00010','10010','01100'],
+    K:['10001','10010','10100','11000','10100','10010','10001'], L:['10000','10000','10000','10000','10000','10000','11111'],
+    M:['10001','11011','10101','10101','10001','10001','10001'], N:['10001','11001','10101','10011','10001','10001','10001'],
+    O:['01110','10001','10001','10001','10001','10001','01110'], P:['11110','10001','10001','11110','10000','10000','10000'],
+    R:['11110','10001','10001','11110','10100','10010','10001'], S:['01111','10000','10000','01110','00001','00001','11110'],
+    T:['11111','00100','00100','00100','00100','00100','00100'], U:['10001','10001','10001','10001','10001','10001','01110'],
+    V:['10001','10001','10001','10001','10001','01010','00100'], W:['10001','10001','10001','10101','10101','10101','01010'],
+    Y:['10001','10001','01010','00100','00100','00100','00100'], Z:['11111','00001','00010','00100','01000','10000','11111'],
+    '0':['01110','10001','10011','10101','11001','10001','01110'], '1':['00100','01100','00100','00100','00100','00100','01110'],
+    '2':['01110','10001','00001','00010','00100','01000','11111'], '3':['01110','10001','00001','00110','00001','10001','01110'],
+    '4':['00010','00110','01010','10010','11111','00010','00010'], '5':['11111','10000','11110','00001','00001','10001','01110'],
+    '6':['01110','10000','11110','10001','10001','10001','01110'], '7':['11111','00001','00010','00100','01000','01000','01000'],
+    '8':['01110','10001','10001','01110','10001','10001','01110'], '9':['01110','10001','10001','01111','00001','00001','01110'],
+    ':':['00000','00100','00100','00000','00100','00100','00000'], '-':['00000','00000','00000','11111','00000','00000','00000'],
+    '.':['00000','00000','00000','00000','00000','01100','01100'], ' ':['00000','00000','00000','00000','00000','00000','00000'],
+    "'":['00100','00100','01000','00000','00000','00000','00000']
+  };
+  const CYN = '#7ef7ea', CYND = '#1aaea3', AMB = '#ffc35c';
+  function ptext(x, str, X, Y, s, col) {
+    x.fillStyle = col; let ox = X;
+    for (const ch of str.toUpperCase()) {
+      const g = PX[ch]; if (g) { for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (g[r][c] === '1') x.fillRect(ox + c * s, Y + r * s, s, s); }
+      ox += 6 * s;
+    }
+    return ox;
+  }
+  function bakeDolphin() {
+    if (DOL.art) return DOL.art;
+    const swim = [
+      '................................',
+      '..................xxxx..........',
+      '................xxxxxxxx........',
+      '...............xxxxxxxxxx.......',
+      '..............xxxxxxeexxxx......',
+      '.............xxxxxxxxxxxxxxxx...',
+      '....xx......xxxxxxxxxxxxxxxxxx..',
+      '..xxxx.....xxxxxxxxxxxxxxxxxxx..',
+      'xxxx...xxxxxxxxxxxxxxxxxxxxx....',
+      '.......xxxxxxxxxxxxxxxxxxx......',
+      '........xxxxxxxxxxxxxxxx..xx....',
+      '.........xxxxxxxxxxxxx...xxxx...',
+      '..........xxxxxxxxxx......xxx...',
+      '...........xxxxxxxx........xx...',
+      '............xxxxx...............',
+      '................................'
+    ];
+    const jump = [
+      '................................',
+      '..........xx...........xxxx.....',
+      '........xxxx.........xxxxxx.....',
+      '.......xxxxxx......xxxxxxxx.....',
+      '......xxxxxxxx...xxxxxxxxxx.....',
+      '.....xxxxxxeexxxxxxxxxxxxxxxx...',
+      '....xxxxx..xxxxxxxxxxxxxxxxx....',
+      '...xxxx.....xxxxxxxxxxxxxxx.....',
+      '..xxx........xxxxxxxxxxxx.......',
+      '.xx..........xxxxxxxxxx..xxx....',
+      '..............xxxxxxxx....xxxx..',
+      '...............xxxxxx......xxx..',
+      '................xxxx........xx..',
+      '.................xx.............',
+      '................................',
+      '................................'
+    ];
+    const sc = 5;
+    const bake = rows => {
+      const w = rows[0].length * sc, h = rows.length * sc, c = document.createElement('canvas');
+      c.width = w + sc * 4; c.height = h + sc * 4; const z = c.getContext('2d');
+      const plot = (col, blur) => {
+        z.fillStyle = col; z.shadowColor = '#5ff0e0'; z.shadowBlur = blur;
+        for (let r = 0; r < rows.length; r++) for (let colx = 0; colx < rows[r].length; colx++) {
+          const ch = rows[r][colx]; if (ch === '.') continue;
+          z.fillStyle = ch === 'e' ? '#071014' : col; z.fillRect(sc * 2 + colx * sc, sc * 2 + r * sc, sc, sc);
+        }
+        z.shadowBlur = 0;
+      };
+      plot('#2ec8bc', sc * 2.2); plot('#8ffaf0', 0);
+      // eye glint
+      z.fillStyle = '#c8fff8';
+      for (let r = 0; r < rows.length; r++) for (let colx = 0; colx < rows[r].length; colx++)
+        if (rows[r][colx] === 'e') z.fillRect(sc * 2 + colx * sc + sc * 0.55, sc * 2 + r * sc + sc * 0.2, sc * 0.35, sc * 0.35);
+      const flip = document.createElement('canvas'); flip.width = c.width; flip.height = c.height;
+      const fz = flip.getContext('2d'); fz.translate(c.width, 0); fz.scale(-1, 1); fz.drawImage(c, 0, 0);
+      return {r: c, l: flip, w: c.width, h: c.height};
+    };
+    DOL.art = {swim: bake(swim), jump: bake(jump)};
+    return DOL.art;
+  }
+  function dolphin(x, W, H, u, st, dt) {
     dt = dt > 0 ? dt : 0.033;
-    const floor = H > 300 ? H * 0.52 : H * 0.80, target = -(A.K * 36 + A.bass * 16) * u;
-    HY.v += (target - HY.y) * 18 * dt; HY.v *= Math.exp(-dt / 0.09); HY.y += HY.v * dt * 60; HY.y *= 0.90;
-    HY.lean += (A.D[2] - A.D[4] - HY.lean) * Math.min(1, 8 * dt);
-    const hop = HY.y, lean = HY.lean * 6 * u;
+    const S = safeArea(W, H, u), art = bakeDolphin();
+    const force = window.ETB_VIZ_FORCE_JUMP;
+    // smoked LCD well
     const bg = x.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#0a0610'); bg.addColorStop(0.6, mix('#1a0c18', '#3a1028', A.K * 0.6)); bg.addColorStop(1, '#050308');
+    bg.addColorStop(0, '#031016'); bg.addColorStop(0.6, mix('#041820', '#0a3a38', A.K * 0.35)); bg.addColorStop(1, '#02080c');
     x.fillStyle = bg; x.fillRect(0, 0, W, H);
-    x.fillStyle = '#120810'; x.fillRect(0, floor, W, H - floor);
-    x.strokeStyle = `rgba(255,210,74,${0.2 + 0.5 * A.K})`; x.lineWidth = 1.2 * u; x.beginPath(); x.moveTo(8 * u, floor); x.lineTo(W - 8 * u, floor); x.stroke();
-    for (let i = 0; i < 14; i++) { const lv = band(i / 14), X = 14 * u + i * ((W - 28 * u) / 14); x.globalAlpha = 0.14 + 0.6 * lv; x.fillStyle = CANDY[i % CANDY.length];
-      x.fillRect(X, floor - 3 * u - lv * 28 * u - A.K * 8 * u, 7 * u, lv * 28 * u + 3 * u); }
+    const inset = 5 * u;
+    const L = S.left + inset, R = S.right - inset, T = S.top + 2 * u, B = S.bot - inset;
+    x.save();
+    x.beginPath(); const rr = 5 * u;
+    x.moveTo(L + rr, T); x.arcTo(R, T, R, B, rr); x.arcTo(R, B, L, B, rr); x.arcTo(L, B, L, T, rr); x.arcTo(L, T, R, T, rr); x.closePath(); x.clip();
+    x.fillStyle = '#030b0f'; x.fillRect(L, T, R - L, B - T);
+    const glow = x.createRadialGradient((L + R) / 2, (T + B) / 2, 8, (L + R) / 2, (T + B) / 2, Math.max(R - L, B - T) * 0.55);
+    glow.addColorStop(0, `rgba(40,180,170,${0.07 + 0.16 * A.energy + 0.2 * A.K})`); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = glow; x.fillRect(L, T, R - L, B - T);
+
+    const short = (B - T) < 155;
+    const sPix = Math.max(1, Math.min(2, u > 1.3 ? 2 : 1));
+    const readY = T + 3 * u;
+    const meterW = 8 * u, playL = L + meterW + 8 * u, playR = R - meterW - 8 * u;
+    const t0 = playL;
+    ptext(x, 'ET-TUNER', t0, readY, sPix, CYN);
+    const tLive = t0 + 10 * 6 * sPix;
+    ptext(x, st && st.live ? 'LIVE' : 'AUTO', tLive, readY, sPix, AMB);
+    ptext(x, 'ST', tLive + 7 * 6 * sPix, readY, sPix, A.real ? CYN : CYND);
+    if (!short) ptext(x, 'LOWRIDE LIFE', t0, readY + 9 * sPix, sPix, CYN);
+
+    const gapY = Math.max(4, 4 * u);
+    const specH = short ? Math.max(16 * u, Math.min(22 * u, S.h * 0.16)) : Math.max(28, Math.min(S.h * 0.18, 52));
+    const specTop = B - gapY - specH, seaY = specTop - gapY;
+    const playTop = readY + (short ? 10 : 18) * sPix, playH = seaY - playTop;
+
+    // L/R segmented level meters
+    const lvL = A.real ? Math.min(1, A.bass * 1.1 + A.K * 0.35) : 0, lvR = A.real ? Math.min(1, A.energy * 1.2 + band(0.7) * 0.5) : 0;
+    const labH = 8 * sPix, meterTop = playTop + labH, segs = Math.max(8, Math.round(specH / (4 * u))), sh = (B - 10 * u - meterTop) / segs;
+    const mtr = (X, lv) => {
+      for (let i = 0; i < segs; i++) {
+        const on = i / segs < lv, Y = B - 10 * u - (i + 1) * sh;
+        x.fillStyle = on ? (i > segs * 0.75 ? AMB : CYN) : '#0a2224';
+        x.globalAlpha = on ? 1 : 0.55; x.fillRect(X, Y + 1, meterW, sh - 2);
+      }
+      x.globalAlpha = 1;
+    };
+    mtr(L + 5 * u, lvL); mtr(R - 5 * u - meterW, lvR);
+    ptext(x, 'L', L + 5 * u, playTop, sPix, CYN);
+    ptext(x, 'R', R - 5 * u - meterW, playTop, sPix, CYN);
+    // segmented spectrum along the bottom
+    const nBar = 20, gap = 2 * u, bw = (playR - playL - gap * (nBar - 1)) / nBar, bSeg = Math.max(5, Math.round(specH / (3.4 * u))), bsh = specH / bSeg;
+    for (let i = 0; i < nBar; i++) {
+      const lv = band((i + 0.5) / nBar), pk = peak((i + 0.5) / nBar), lit = Math.round(lv * bSeg), X = playL + i * (bw + gap);
+      for (let s = 0; s < bSeg; s++) {
+        x.globalAlpha = s < lit ? 1 : 0.28; x.fillStyle = s >= bSeg * 0.78 ? AMB : (s >= bSeg * 0.5 ? '#b8fff6' : CYN);
+        x.fillRect(X, specTop + specH - (s + 1) * bsh + 1, bw, bsh - 1.6);
+      }
+      if (A.real) { x.globalAlpha = 1; x.fillStyle = '#e8fffb'; x.fillRect(X, specTop + specH - Math.max(1, Math.round(pk * bSeg)) * bsh - 1, bw, 1.6 * u); }
+    }
     x.globalAlpha = 1;
-    const cx = W * 0.5 + lean, cy = floor + hop, sc = Math.min(W / 1100, Math.max(0.55, (floor - 26 * u) / 170));
-    x.globalAlpha = 0.5; x.fillStyle = '#000'; x.beginPath(); x.ellipse(cx, floor + 5 * u, 200 * sc, 7 * u, 0, 0, TAU); x.fill(); x.globalAlpha = 1;
-    x.save(); x.translate(cx, cy); x.scale(sc, sc);
-    const wheel = (wx) => {
-      x.save(); x.translate(wx, 18);
-      x.beginPath(); x.arc(0, 0, 38, 0, TAU); x.fillStyle = '#0a0a0c'; x.fill();
-      x.beginPath(); x.arc(0, 0, 38, 0, TAU); x.arc(0, 0, 29, 0, TAU, true); x.fillStyle = '#e8e2d4'; x.fill();
-      x.beginPath(); x.arc(0, 0, 27, 0, TAU); x.fillStyle = '#1a1c20'; x.fill();
-      x.strokeStyle = '#d0d6de'; x.lineWidth = 2; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + A.ph * 0.45; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a) * 25, Math.sin(a) * 25); x.stroke(); }
-      x.beginPath(); x.arc(0, 0, 8, 0, TAU); x.fillStyle = '#c5ccd6'; x.fill(); x.strokeStyle = GOLD; x.lineWidth = 1.6; x.stroke();
-      x.restore();
+
+    // waves (pixel blocks) in the sea band
+    const wCols = Math.max(24, Math.round((playR - playL) / (3 * sPix)));
+    const cw = (playR - playL) / wCols, amp = Math.min(playH * 0.18, 14 * u) * (0.45 + 0.55 * (A.real ? A.bass : 0.2));
+    const surf = px => {
+      const t = A.t, f = (px - playL) / Math.max(1, playR - playL);
+      return seaY - (Math.sin(f * 7 + t * 3.2) * amp + Math.sin(f * 13 + t * 5.1) * amp * 0.35 + A.K * 6 * u);
     };
-    const ram = (rx, t) => {
-      const ext = 22 + t * 52 - hop * 0.4;
-      x.fillStyle = '#6a7078'; x.fillRect(rx - 6, -6, 12, ext + 6);
-      const rg = x.createLinearGradient(rx - 4, 0, rx + 4, 0); rg.addColorStop(0, '#f4f7fb'); rg.addColorStop(0.4, '#b8c0ca'); rg.addColorStop(1, '#4a5058');
-      x.fillStyle = rg; x.fillRect(rx - 3.5, -6, 7, ext);
-      x.fillStyle = mix(MAG, GOLD, t); x.fillRect(rx - 8, -14, 16, 10); x.strokeStyle = '#f2f4f8'; x.lineWidth = 1.2; x.strokeRect(rx - 8, -14, 16, 10);
-    };
-    ram(-86, band(0.08)); ram(78, band(0.22));
-    wheel(-98); wheel(90);
-    x.save(); x.translate(0, hop * 0.12); x.rotate(lean / 420);
-    x.fillStyle = mix('#2a0a18', MAG, 0.2 + 0.55 * A.K);
-    x.beginPath();
-    x.moveTo(-230, -6); x.lineTo(-214, -28); x.lineTo(-150, -36); x.quadraticCurveTo(-90, -108, -10, -112);
-    x.quadraticCurveTo(40, -114, 70, -78); x.quadraticCurveTo(150, -62, 200, -36); x.lineTo(228, -22); x.lineTo(236, -4);
-    x.lineTo(220, 10); x.lineTo(-216, 10); x.closePath(); x.fill();
-    const gloss = x.createLinearGradient(-220, -120, 220, 12); gloss.addColorStop(0, 'rgba(255,255,255,0.35)'); gloss.addColorStop(0.28, `rgba(255,61,138,${0.18 + 0.4 * A.energy})`); gloss.addColorStop(1, 'rgba(0,0,0,0.28)');
-    x.fillStyle = gloss; x.fill();
-    x.strokeStyle = mix('#f2f4f8', GOLD, 0.45); x.lineWidth = 2.4; x.stroke();
-    x.fillStyle = '#0b0c10'; x.beginPath(); x.moveTo(-78, -100); x.lineTo(-6, -104); x.lineTo(8, -40); x.lineTo(-88, -36); x.closePath(); x.fill();
-    x.strokeStyle = '#dfe6ef'; x.lineWidth = 1.6; x.stroke();
-    x.fillStyle = GOLD; x.fillRect(-228, -8, 18, 10); x.fillRect(214, -10, 20, 10);
-    x.restore(); x.restore();
+    for (let i = 0; i < wCols; i++) {
+      const X = playL + i * cw, y0 = surf(X + cw * 0.5), foam = y0 + 2 * u;
+      x.fillStyle = '#0a3d3a'; x.globalAlpha = 0.85; x.fillRect(X, y0, cw + 0.5, seaY + 4 * u - y0);
+      x.fillStyle = CYN; x.globalAlpha = 0.7 + 0.3 * A.K; x.fillRect(X, y0, cw + 0.5, Math.max(sPix, 2 * u));
+      x.fillStyle = '#e8fffb'; x.globalAlpha = 0.35 + 0.4 * A.K; x.fillRect(X, y0 - sPix, cw * 0.6, sPix);
+    }
+    x.globalAlpha = 1;
+
+    // dolphin swim / jump (timed to the kick)
+    const speed = (0.12 + 0.38 * (A.real ? A.energy : 0.08)) * (DOL.dir);
+    DOL.x += speed * dt;
+    if (DOL.x > 0.92) { DOL.x = 0.92; DOL.dir = -1; }
+    if (DOL.x < 0.08) { DOL.x = 0.08; DOL.dir = 1; }
+    if (force) DOL.jump = 0.48;
+    else {
+      if (A.real && A.K > 0.55 && DOL.jump <= 0) DOL.jump = 0.001;
+      if (DOL.jump > 0) { DOL.jump += dt / 0.62; if (DOL.jump >= 1) { DOL.jump = 0; DOL.splash = 1; } }
+    }
+    DOL.splash *= Math.exp(-dt / 0.18);
+    const dx = playL + DOL.x * (playR - playL), surface = surf(dx);
+    const fr = (DOL.jump > 0.12 && DOL.jump < 0.88) ? art.jump : art.swim;
+    const spr = DOL.dir >= 0 ? fr.r : fr.l;
+    const targetH = Math.min(playH * (short ? 0.42 : 0.62), short ? 40 * u : 72 * u), sc = targetH / fr.h, sprW = fr.w * sc, sprH = fr.h * sc;
+    const hopMax = Math.max(4 * u, (seaY - 8 * u) - sprH * 0.82 - playTop);
+    const hop = DOL.jump > 0 ? Math.sin(DOL.jump * Math.PI) * hopMax : 0;
+    const dy = surface - hop - (DOL.jump > 0 ? 0 : 3 * u);
+    let drawX = dx - sprW / 2, drawY = dy - sprH * 0.82;
+    drawX = Math.max(playL, Math.min(playR - sprW, drawX));
+    drawY = Math.max(playTop, Math.min(seaY - sprH * 0.25, drawY));
+    x.drawImage(spr, drawX, drawY, sprW, sprH);
+
+    // kick splash pixels
+    if (DOL.splash > 0.05) {
+      x.fillStyle = '#e8fffb'; x.globalAlpha = DOL.splash;
+      for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + (i - 3.5) * 0.22, d = (10 + i * 2) * u * (1.2 - DOL.splash); x.fillRect(dx + Math.cos(a) * d - sPix, surface + Math.sin(a) * d * 0.4 - sPix, sPix * 2, sPix * 2); }
+      x.globalAlpha = 1;
+    }
+
+    // unlit pixel grid (very faint, LCD texture)
+    x.globalAlpha = 0.06; x.fillStyle = '#7ef7ea';
+    for (let y = T; y < B; y += sPix * 2) x.fillRect(L, y, R - L, 0.6);
+    x.globalAlpha = 1;
+
+    // photoreal smoked glass: scanlines, specular streak, vignette, inner lip
+    x.globalAlpha = 0.16; x.fillStyle = '#000'; for (let y = T; y < B; y += 2) x.fillRect(L, y, R - L, 1);
+    const sp = x.createLinearGradient(L, T, R, B);
+    sp.addColorStop(0, 'rgba(255,255,255,0)'); sp.addColorStop(0.32, 'rgba(190,230,245,0.05)');
+    sp.addColorStop(0.38, 'rgba(255,255,255,0.22)'); sp.addColorStop(0.44, 'rgba(190,230,245,0.04)'); sp.addColorStop(1, 'rgba(0,0,0,0)');
+    x.globalAlpha = 1; x.fillStyle = sp; x.fillRect(L, T, R - L, B - T);
+    const vg = x.createRadialGradient((L + R) / 2, (T + B) / 2, (B - T) * 0.15, (L + R) / 2, (T + B) / 2, Math.max(R - L, B - T) * 0.62);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.4)'); x.fillStyle = vg; x.fillRect(L, T, R - L, B - T);
+    x.restore();
+    // glass lip outside the clip
+    x.strokeStyle = 'rgba(180,230,240,0.28)'; x.lineWidth = 1.4 * u;
+    x.beginPath(); x.moveTo(L + rr, T); x.arcTo(R, T, R, B, rr); x.arcTo(R, B, L, B, rr); x.arcTo(L, B, L, T, rr); x.arcTo(L, T, R, T, rr); x.closePath(); x.stroke();
+    x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = 1; x.stroke();
   }
 
   /* 8. NEON DASH VU — dual chrome-bezel gauges, neon needles slam with L/R energy */
@@ -281,17 +456,19 @@
       x.beginPath(); x.arc(0, 0, 6 * u, 0, TAU); x.fillStyle = '#e8edf4'; x.fill(); x.strokeStyle = col; x.lineWidth = 1.6 * u; x.stroke();
       x.restore();
     };
-    const R = Math.min(W * 0.22, (H - 36 * u) * (H > 300 ? 0.40 : 0.48)), cy = H > 300 ? H * 0.46 : H * 0.56, gap = W * 0.28;
-    gauge(W * 0.5 - gap, cy, R, VU.l, 'BASS', LIME);
-    gauge(W * 0.5 + gap, cy, R, VU.r, 'TREBLE', MAG);
-    x.fillStyle = GOLD; x.font = `800 ${11 * u}px Orbitron,sans-serif`; x.textAlign = 'center'; x.globalAlpha = 0.85 + 0.15 * A.K; x.fillText('LOWRIDE  LIFE', W / 2, 28 * u); x.globalAlpha = 1;
+    const S = safeArea(W, H, u), bezel = 8 * u;
+    const R = Math.min((S.right - S.left) * 0.22, (S.h - 18 * u) / 2 - bezel);
+    const cy = S.mid + 4 * u, gap = Math.min(S.h > 160 ? W * 0.26 : R * 1.15 + 16 * u, (S.right - S.left) / 2 - R - 8 * u);
+    gauge(W / 2 - gap, cy, R, VU.l, 'BASS', LIME);
+    gauge(W / 2 + gap, cy, R, VU.r, 'TREBLE', MAG);
+    x.fillStyle = GOLD; x.font = `800 ${11 * u}px Orbitron,sans-serif`; x.textAlign = 'center'; x.globalAlpha = 0.85 + 0.15 * A.K; x.fillText('LOWRIDE  LIFE', W / 2, S.top + 8 * u); x.globalAlpha = 1;
   }
 
   /* 9. VINYL GROOVE — perfect-circle record, groove rings pulse, logo label, kick ripples */
   const RIP = [];
   function vinyl(x, W, H, u) {
     x.fillStyle = '#050308'; x.fillRect(0, 0, W, H);
-    const cx = W / 2, cy = H * 0.56, R = Math.min(W, H) * 0.42;
+    const S = safeArea(W, H, u), cx = W / 2, cy = S.mid, R = Math.min((S.right - S.left) * 0.42, (S.h / 2) - 8 * u);
     if (A.real && A.K > 0.7 && (RIP.length === 0 || RIP[RIP.length - 1].r > 8 * u)) RIP.push({r: 4 * u, a: 1});
     x.beginPath(); x.arc(cx, cy, R + 6 * u, 0, TAU); x.fillStyle = '#2a2d33'; x.fill();
     x.beginPath(); x.arc(cx, cy, R + 3 * u, 0, TAU); const rim = x.createLinearGradient(cx - R, cy, cx + R, cy);
@@ -315,7 +492,7 @@
     x.restore();
     for (let i = RIP.length - 1; i >= 0; i--) {
       const p = RIP[i]; p.r += 90 * u * (1 / 30); p.a -= 0.018;
-      if (p.a <= 0 || p.r > R + 20 * u) { RIP.splice(i, 1); continue; }
+      if (p.a <= 0 || p.r > Math.min(R + 20 * u, S.h / 2 - 2 * u)) { RIP.splice(i, 1); continue; }
       x.globalAlpha = p.a; x.strokeStyle = mix(GOLD, MAG, 0.4); x.lineWidth = 2.2 * u; x.beginPath(); x.arc(cx, cy, p.r, 0, TAU); x.stroke();
     }
     x.globalAlpha = 1;
@@ -323,13 +500,14 @@
 
   /* 10. CANDY BURST — candy-paint flake explosion on the kick, metallic particles */
   function candy(x, W, H, u, st, dt) {
-    const g = x.createRadialGradient(W / 2, H * 0.55, 4, W / 2, H * 0.55, Math.max(W, H) * 0.7);
+    const S = safeArea(W, H, u), ox = W / 2, oy = S.mid;
+    const g = x.createRadialGradient(ox, oy, 4, ox, oy, Math.max(W, S.h) * 0.7);
     g.addColorStop(0, mix('#3a1028', MAG, A.K)); g.addColorStop(0.45, '#140814'); g.addColorStop(1, '#050308'); x.fillStyle = g; x.fillRect(0, 0, W, H);
     const spawn = (n, kick) => {
       for (let i = 0; i < n; i++) {
         const p = PART.find(q => q.l <= 0); if (!p) break;
         const a = Math.random() * TAU, sp = (kick ? 70 + Math.random() * 220 : 18 + Math.random() * 70) * u;
-        p.l = 1; p.x = W / 2; p.y = H * 0.55; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp - (kick ? 20 : 4) * u; p.r = (1.2 + Math.random() * (kick ? 4.2 : 2.2)) * u; p.c = (Math.random() * CANDY.length) | 0; p.a = Math.random() * TAU;
+        p.l = 1; p.x = ox; p.y = oy; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp - (kick ? 20 : 4) * u; p.r = (1.2 + Math.random() * (kick ? 4.2 : 2.2)) * u; p.c = (Math.random() * CANDY.length) | 0; p.a = Math.random() * TAU;
       }
     };
     if (A.real) { if (A.K > 0.45) spawn(24 + (A.K * 22) | 0, true); if (A.energy > 0.08 && (A.frames % 2 === 0)) spawn(4 + (A.energy * 6) | 0, false); }
@@ -343,13 +521,13 @@
       x.restore();
     }
     x.globalAlpha = 1;
-    const core = (24 + 55 * A.energy + 80 * A.K) * u;
-    const cg = x.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, core);
+    const core = Math.min((24 + 55 * A.energy + 80 * A.K) * u, S.h * 0.48);
+    const cg = x.createRadialGradient(ox, oy, 0, ox, oy, core);
     cg.addColorStop(0, `rgba(255,255,255,${0.25 + 0.55 * A.K})`); cg.addColorStop(0.35, `rgba(255,61,138,${0.35 + 0.5 * A.energy})`); cg.addColorStop(1, 'rgba(255,210,74,0)');
-    x.fillStyle = cg; x.beginPath(); x.arc(W / 2, H * 0.55, core, 0, TAU); x.fill();
+    x.fillStyle = cg; x.beginPath(); x.arc(ox, oy, core, 0, TAU); x.fill();
   }
 
-  const PATS = [space, typeA, typeB, typeC, typeD, chrome, hydro, needles, vinyl, candy];
+  const PATS = [space, typeA, typeB, typeC, typeD, chrome, dolphin, needles, vinyl, candy];
 
   const hhmm = () => new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Chicago'}).replace(/\s?[AP]M/, '');
   function draw(v, st, W, H) {
@@ -368,7 +546,7 @@
   const AUTO = 3;   // no saved choice yet: TYPE-C bar meters come up by themselves while the stream plays
   const save = st => { st.vizAuto = false; try { localStorage.setItem('etb.viz', String(st.viz)); } catch (_) {} };
   function select(i, st) { st.viz = (st.viz === i) ? -1 : i; save(st); }
-  function next(st) { st.viz = st.viz >= 9 ? -1 : st.viz + 1; save(st); }   // tap on the display glass (phones): normal → SPACE → A-D → CHROME → HYDRO → NEEDLE → VINYL → CANDY → normal
+  function next(st) { st.viz = st.viz >= 9 ? -1 : st.viz + 1; save(st); }   // tap on the display glass (phones): normal → SPACE → A-D → CHROME → DOLPHIN → NEEDLE → VINYL → CANDY → normal
   function off(st) { st.viz = -1; save(st); }
   function auto(st) { if (st.vizAuto) st.viz = st.playing ? AUTO : -1; }
   function keys(root, st) {   // keep the lit key in sync with the active pattern (per mounted deck)
