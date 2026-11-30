@@ -1,16 +1,16 @@
 /* Spectrum Analyzer visualizers for every car deck — ten patterns.
    Original five in the spirit of a mid-2000s colour-TFT head unit's "Spectrum Analyzer" screen:
    SPACE PRODUCER, TYPE-A, TYPE-B, TYPE-C (bar meters), TYPE-D.
-   Five more lowrider-culture patterns: CHROME SPECTRUM, DOLPHIN LCD, NEON DASH VU, VINYL GROOVE, CANDY BURST.
-   Original code and art. No third-party trademarks. Vinyl is always a perfect circle. Real station logo only.
+   Five more patterns: CHROME SPECTRUM, DOLPHIN LCD, DUNGEON, 3D PIPES, CANDY BURST.
+   Original code and art. No third-party trademarks. Pipe joints are always perfect circles. Real station logo only.
    Driven ONLY by the real, lightly smoothed AnalyserNode on the playing stream (st.vfreq / st.vwave from js/app.js):
    32 log bands with per-band auto-gain, fast attack / slower fall, hopping peak-holds, and a kick detector on the low end.
    No audio (stopped, muted, or an analyser that reads silence) = the picture freezes; there is no invented motion.
    Drawn in design pixels through the VFD engine, so it is sharp at any devicePixelRatio. */
 (function () {
   const NAMES = ['SPACE PRODUCER', 'TYPE-A', 'TYPE-B', 'TYPE-C BAR METER', 'TYPE-D',
-    'CHROME SPECTRUM', 'DOLPHIN LCD', 'NEON DASH VU', 'VINYL GROOVE', 'CANDY BURST'];
-  const KEYS = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D', 'CHROME', 'DOLPHIN', 'NEEDLE', 'VINYL', 'CANDY'];
+    'CHROME SPECTRUM', 'DOLPHIN LCD', 'DUNGEON', '3D PIPES', 'CANDY BURST'];
+  const KEYS = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D', 'CHROME', 'DOLPHIN', 'DUNGEON', 'PIPES', 'CANDY'];
   const LB = '#7EC8E3', ICE = '#d8f4ff', MID = '#1f6fb5', VIO = '#9a8cff', TEAL = '#5fe0d0', WHITE = '#ffffff';
   const TAU = Math.PI * 2, NB = 32;
   const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -180,7 +180,6 @@
     return (LOGO && LOGO.complete && LOGO.naturalWidth) ? LOGO : null;
   }
   const PART = Array.from({length: 110}, () => ({l: 0, x: 0, y: 0, vx: 0, vy: 0, r: 1, c: 0, a: 0}));
-  const VU = {l: 0, r: 0};
   function safeArea(W, H, u) {
     const top = 20 * u, bot = H >= 340 ? 248 : H - 5 * u;
     return {top, bot, mid: (top + bot) / 2, h: bot - top, left: 8 * u, right: W - 8 * u};
@@ -433,69 +432,541 @@
     x.strokeStyle = 'rgba(0,0,0,0.45)'; x.lineWidth = 1; x.stroke();
   }
 
-  /* 8. NEON DASH VU — dual chrome-bezel gauges, neon needles slam with L/R energy */
-  function needles(x, W, H, u, st, dt) {
-    dt = dt > 0 ? dt : 0.033;
-    const leftT = A.real ? Math.min(1, A.bass * 1.15 + A.K * 0.35) : 0;
-    const rightT = A.real ? Math.min(1, (A.energy * 1.4 + band(0.75) * 0.8) / 1.6 + A.K * 0.2) : 0;
-    VU.l += (leftT - VU.l) * Math.min(1, (leftT > VU.l ? 14 : 5) * dt);
-    VU.r += (rightT - VU.r) * Math.min(1, (rightT > VU.r ? 14 : 5) * dt);
-    const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#06040a'); bg.addColorStop(1, '#120818'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
-    x.strokeStyle = `rgba(62,255,192,${0.15 + 0.4 * A.K})`; x.lineWidth = 1; for (let y = 28 * u; y < H; y += 14 * u) { x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
-    const gauge = (cx, cy, R, val, label, col) => {
-      x.save(); x.translate(cx, cy);
-      for (let i = 4; i >= 0; i--) { x.beginPath(); x.arc(0, 0, R + i * 1.3 * u, 0, TAU); x.strokeStyle = i % 2 ? '#f2f5f8' : '#8a929c'; x.lineWidth = (i === 0 ? 3.2 : 1.4) * u; x.stroke(); }
-      x.beginPath(); x.arc(0, 0, R - 3 * u, 0, TAU); const face = x.createRadialGradient(-R * 0.3, -R * 0.3, 4, 0, 0, R);
-      face.addColorStop(0, '#1c2230'); face.addColorStop(1, '#07080c'); x.fillStyle = face; x.fill();
-      const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-      for (let i = 0; i <= 10; i++) { const a = a0 + (a1 - a0) * i / 10, tick = i % 5 === 0; x.strokeStyle = tick ? col : '#8a929c'; x.lineWidth = (tick ? 2.2 : 1.1) * u;
-        x.beginPath(); x.moveTo(Math.cos(a) * (R - 7 * u), Math.sin(a) * (R - 7 * u)); x.lineTo(Math.cos(a) * (R - (tick ? 16 : 11) * u), Math.sin(a) * (R - (tick ? 16 : 11) * u)); x.stroke(); }
-      x.fillStyle = col; x.font = `700 ${10 * u}px Rajdhani,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.globalAlpha = 0.9; x.fillText(label, 0, R * 0.38); x.globalAlpha = 1;
-      const ang = a0 + (a1 - a0) * clamp(val);
-      x.save(); x.rotate(ang); x.shadowColor = col; x.shadowBlur = 10 * u; x.fillStyle = col; x.beginPath(); x.moveTo(-3 * u, 0); x.lineTo(0, -2.2 * u); x.lineTo(R - 14 * u, 0); x.lineTo(0, 2.2 * u); x.closePath(); x.fill(); x.shadowBlur = 0; x.restore();
-      x.beginPath(); x.arc(0, 0, 6 * u, 0, TAU); x.fillStyle = '#e8edf4'; x.fill(); x.strokeStyle = col; x.lineWidth = 1.6 * u; x.stroke();
-      x.restore();
-    };
-    const S = safeArea(W, H, u), bezel = 8 * u;
-    const R = Math.min((S.right - S.left) * 0.22, (S.h - 18 * u) / 2 - bezel);
-    const cy = S.mid + 4 * u, gap = Math.min(S.h > 160 ? W * 0.26 : R * 1.15 + 16 * u, (S.right - S.left) / 2 - R - 8 * u);
-    gauge(W / 2 - gap, cy, R, VU.l, 'BASS', LIME);
-    gauge(W / 2 + gap, cy, R, VU.r, 'TREBLE', MAG);
-    x.fillStyle = GOLD; x.font = `800 ${11 * u}px Orbitron,sans-serif`; x.textAlign = 'center'; x.globalAlpha = 0.85 + 0.15 * A.K; x.fillText('LOWRIDE  LIFE', W / 2, S.top + 8 * u); x.globalAlpha = 1;
-  }
 
-  /* 9. VINYL GROOVE — perfect-circle record, groove rings pulse, logo label, kick ripples */
-  const RIP = [];
-  function vinyl(x, W, H, u) {
-    x.fillStyle = '#050308'; x.fillRect(0, 0, W, H);
-    const S = safeArea(W, H, u), cx = W / 2, cy = S.mid, R = Math.min((S.right - S.left) * 0.42, (S.h / 2) - 8 * u);
-    if (A.real && A.K > 0.7 && (RIP.length === 0 || RIP[RIP.length - 1].r > 8 * u)) RIP.push({r: 4 * u, a: 1});
-    x.beginPath(); x.arc(cx, cy, R + 6 * u, 0, TAU); x.fillStyle = '#2a2d33'; x.fill();
-    x.beginPath(); x.arc(cx, cy, R + 3 * u, 0, TAU); const rim = x.createLinearGradient(cx - R, cy, cx + R, cy);
-    rim.addColorStop(0, '#8a909a'); rim.addColorStop(0.35, '#f2f4f8'); rim.addColorStop(0.55, '#4a4e56'); rim.addColorStop(1, '#d5dae2'); x.fillStyle = rim; x.fill();
-    x.beginPath(); x.arc(cx, cy, R, 0, TAU); x.fillStyle = '#0b0b0d'; x.fill();
-    x.save(); x.beginPath(); x.arc(cx, cy, R - 1, 0, TAU); x.clip();
-    x.translate(cx, cy); x.rotate(A.ph * 0.35);
-    const grooves = 22;
-    for (let i = 1; i <= grooves; i++) {
-      const f = i / grooves, rr = (0.28 + 0.70 * f) * R, lv = band(f * 0.9);
-      x.globalAlpha = 0.18 + 0.7 * lv; x.strokeStyle = mix('#3a3a40', GOLD, lv * 0.6 + A.K * 0.2); x.lineWidth = (0.8 + 2.4 * lv) * u;
-      x.beginPath(); x.arc(0, 0, rr, 0, TAU); x.stroke();
+  /* 8. DUNGEON — original 8-bit side-scroller: skeleton warrior, parallax dungeon, beat-driven scroll */
+  const DG = {art: null, x: 0, slash: 0};
+  const DGP = {W:'#f2e6c4', w:'#c8b48c', d:'#7a6850', e:'#2a1c14', r:'#ff3a2a',
+    P:'#8aadc8', p:'#4a6e90', q:'#1c3048', S:'#f4f7fb', s:'#9aa4b4', t:'#5a6470',
+    h:'#8a5a28', g:'#d4a84a', c:'#8a2030', C:'#4a1018',
+    B:'#3a3340', b:'#2a2430', m:'#1a161e', n:'#4a4250',
+    F:'#2c241c', f:'#1c1610', o:'#ff9a2a', O:'#ff5a12', y:'#ffe08a', Y:'#fff6c8',
+    k:'#3a2a22', K:'#241810', u:'#6a6058', U:'#8a8070'};
+  function pxPlot(rows, pal, sc) {
+    const h = rows.length, w = rows[0].length, c = document.createElement('canvas');
+    c.width = w * sc; c.height = h * sc; const z = c.getContext('2d'); z.imageSmoothingEnabled = false;
+    for (let y = 0; y < h; y++) {
+      const row = rows[y]; if (row.length !== w) continue;
+      for (let x = 0; x < w; x++) { const ch = row[x]; if (ch === '.' || !pal[ch]) continue; z.fillStyle = pal[ch]; z.fillRect(x * sc, y * sc, sc, sc); }
     }
-    x.globalAlpha = 1; const labR = R * 0.26;
-    x.beginPath(); x.arc(0, 0, labR, 0, TAU); x.fillStyle = mix('#2a0818', MAG, 0.3 + 0.4 * A.K); x.fill();
-    x.strokeStyle = GOLD; x.lineWidth = 2 * u; x.stroke();
-    const img = logoImg();
-    if (img) { x.save(); x.beginPath(); x.arc(0, 0, labR - 3 * u, 0, TAU); x.clip(); const s = (labR - 3 * u) * 2; x.drawImage(img, -s / 2, -s / 2, s, s); x.restore(); }
-    else { x.fillStyle = GOLD; x.font = `800 ${9 * u}px Orbitron,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LLR', 0, 0); }
-    x.beginPath(); x.arc(0, 0, 3.2 * u, 0, TAU); x.fillStyle = '#0a0a0c'; x.fill();
-    x.restore();
-    for (let i = RIP.length - 1; i >= 0; i--) {
-      const p = RIP[i]; p.r += 90 * u * (1 / 30); p.a -= 0.018;
-      if (p.a <= 0 || p.r > Math.min(R + 20 * u, S.h / 2 - 2 * u)) { RIP.splice(i, 1); continue; }
-      x.globalAlpha = p.a; x.strokeStyle = mix(GOLD, MAG, 0.4); x.lineWidth = 2.2 * u; x.beginPath(); x.arc(cx, cy, p.r, 0, TAU); x.stroke();
+    return c;
+  }
+  function bakeDungeon() {
+    if (DG.art) return DG.art;
+    const sc = 4, pal = DGP;
+    const walk = [
+      [
+        '......................',
+        '........WWWWWW........',
+        '.......WWWWWWWW.......',
+        '.......WWeWWeWW.......',
+        '.......WWrWWrWW.......',
+        '.......WWWWWWWW.......',
+        '........WWWWWW........',
+        '.......WwWWWWw........',
+        '..PP..WwWWWWWw........',
+        '..PpP.W.WWWW.W.s......',
+        '..P.q.WWWWWWWW.ss.....',
+        '..P...W.WWWW.W.sS.....',
+        '......W.WWWW.W..h.....',
+        '......WW.CC.WW.g......',
+        '......WW.c.cWW........',
+        '.....WWw....wWW.......',
+        '.....WW......WW.......',
+        '....WW.w....w.W.......',
+        '....W.w......WW.......',
+        '....W........W........',
+        '...WW........WW.......',
+        '...dd........dd.......'
+      ],
+      [
+        '......................',
+        '........WWWWWW........',
+        '.......WWWWWWWW.......',
+        '.......WWeWWeWW.......',
+        '.......WWrWWrWW.......',
+        '.......WWWWWWWW.......',
+        '........WWWWWW........',
+        '.......WwWWWWw........',
+        '..PP...wWWWWWw........',
+        '..PpP.W.WWWW.Ws.......',
+        '..P.q.WWWWWWWWss......',
+        '..P...W.WWWW.W.S......',
+        '......W.WWWW.W.h......',
+        '......WW.CC.WWg.......',
+        '......WW.c.cWW........',
+        '.....WWW....WWW.......',
+        '.....WW......WW.......',
+        '.....W.w....w.W.......',
+        '.....W......WW........',
+        '.....W......W.........',
+        '....WW......WW........',
+        '....dd......dd........'
+      ],
+      [
+        '......................',
+        '........WWWWWW........',
+        '.......WWWWWWWW.......',
+        '.......WWeWWeWW.......',
+        '.......WWrWWrWW.......',
+        '.......WWWWWWWW.......',
+        '........WWWWWW........',
+        '.......WwWWWWw........',
+        '..PP..WwWWWWWw........',
+        '..PpP.W.WWWW.W.s......',
+        '..P.q.WWWWWWWW.ss.....',
+        '..P...W.WWWW.W.sS.....',
+        '......W.WWWW.W..h.....',
+        '......WW.CC.WW.g......',
+        '......WW.c.cWW........',
+        '.....WWw....wWW.......',
+        '.....WW......WW.......',
+        '....WW.w....w.WW......',
+        '....WW.......w.W......',
+        '....W.........W.......',
+        '...WW.........WW......',
+        '...dd.........dd......'
+      ],
+      [
+        '......................',
+        '........WWWWWW........',
+        '.......WWWWWWWW.......',
+        '.......WWeWWeWW.......',
+        '.......WWrWWrWW.......',
+        '.......WWWWWWWW.......',
+        '........WWWWWW........',
+        '.......WwWWWWw........',
+        '..PP...wWWWWWw.s......',
+        '..PpP.W.WWWW.Wss......',
+        '..P.q.WWWWWWWW.S......',
+        '..P...W.WWWW.W.h......',
+        '......W.WWWW.Wg.......',
+        '......WW.CC.WW........',
+        '......WW.c.cWW........',
+        '.....WWW....WWW.......',
+        '.....WW......WW.......',
+        '.....Ww......wW.......',
+        '....WW........W.......',
+        '....W.........W.......',
+        '...WW........WW.......',
+        '...dd........dd.......'
+      ]
+    ];
+    const slash = [
+      '......................',
+      '........WWWWWW........',
+      '.......WWWWWWWW.......',
+      '.......WWeWWeWW.......',
+      '.......WWrWWrWW.......',
+      '.......WWWWWWWW.......',
+      '........WWWWWW........',
+      '.......WwWWWWw........',
+      '..PP..WwWWWWWw........',
+      '..PpP.W.WWWW.W........',
+      '..P.q.WWWWWWWW........',
+      '..P...W.WWWW.WhsssS...',
+      '......W.WWWW.W..h.....',
+      '......WW.CC.WW.g......',
+      '......WW.c.cWW........',
+      '.....WWw....wWW.......',
+      '.....WW......WW.......',
+      '....WWw......wW.......',
+      '....WW........W.......',
+      '....W.........WW......',
+      '...WW.........dd......',
+      '...dd.................'
+    ];
+    const brick = [
+      'nnnnnnnnnnnnnnnn',
+      'nBBBBBBBmBBBBBBn',
+      'nBBBBBBBmBBBBBBn',
+      'nBBBBBBBmBBBBBBn',
+      'nBBBBBBBmBBBBBBn',
+      'nBBBBBBBmBBBBBBn',
+      'nmmmmmmmmmmmmmmn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nmmmmmmmmmmmmmmn',
+      'nBBBBBBBmBBBBBBn',
+      'nBBBBBBBmBBBBBBn',
+      'nnnnnnnnnnnnnnnn'
+    ];
+    const brick2 = [
+      'nnnnnnnnnnnnnnnn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nmmmmmmmmmmmmmmn',
+      'nBBBBBBBmBBBBBBn',
+      'nBBBBBBBmBBBBBBn',
+      'nBBBBBBBmBBBBBBn',
+      'nBBBBBBBmBBBBBBn',
+      'nmmmmmmmmmmmmmmn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nBBBmBBBBBBBBmBn',
+      'nnnnnnnnnnnnnnnn'
+    ];
+    const floor = [
+      'UUUUUUUUUUUUUUUU',
+      'UkKKKKkKKKKkKKKU',
+      'UKFFFFKFFFFKFFFU',
+      'UKFffFKFffFKFfFU',
+      'UKFFFFKFFFFKFFFU',
+      'UkKKKKkKKKKkKKKU',
+      'UKFFFFKFFFFKFFFU',
+      'UKFffFKFffFKFfFU',
+      'UKFFFFKFFFFKFFFU',
+      'UkKKKKkKKKKkKKKU',
+      'UKFFFFKFFFFKFFFU',
+      'UKFffFKFffFKFfFU',
+      'UKFFFFKFFFFKFFFU',
+      'UkKKKKkKKKKkKKKU',
+      'UKKKKKKKKKKKKKKU',
+      'UUUUUUUUUUUUUUUU'
+    ];
+    const torchA = [
+      '...Y....',
+      '..YyY...',
+      '..yOy...',
+      '..oOo...',
+      '..oOo...',
+      '...O....',
+      '...t....',
+      '...t....',
+      '..ttt...',
+      '..tht...',
+      '...t....',
+      '..BBB...',
+      '..BbB...',
+      '..BBB...'
+    ];
+    const torchB = [
+      '..y.Y...',
+      '..YyO...',
+      '.YyoO...',
+      '..oOo...',
+      '..OoO...',
+      '...o....',
+      '...t....',
+      '...t....',
+      '..ttt...',
+      '..tht...',
+      '...t....',
+      '..BBB...',
+      '..BbB...',
+      '..BBB...'
+    ];
+    const door = [
+      '...mmmmmmmmmmmm...',
+      '..mBBBBBBBBBBBBm..',
+      '.mBBBmmmmmmmmBBBm.',
+      '.mBBm........mBBm.',
+      '.mBBm.mmmmmm.mBBm.',
+      '.mBBm.mFFFFFm.mBm.',
+      '.mBBm.mFfffFm.mBm.',
+      '.mBBm.mFfffFm.mBm.',
+      '.mBBm.mFfffFm.mBm.',
+      '.mBBm.mFfgfFm.mBm.',
+      '.mBBm.mFfffFm.mBm.',
+      '.mBBm.mFfffFm.mBm.',
+      '.mBBm.mFfffFm.mBm.',
+      '.mBBm.mFFFFFm.mBm.',
+      '.mBBm........mBBm.',
+      '.mBBm........mBBm.',
+      '.mBBm........mBBm.',
+      '.mBBm........mBBm.',
+      '.mBBm........mBBm.',
+      '.mBBm........mBBm.',
+      '.mBBm........mBBm.',
+      '.mBBm........mBBm.',
+      '.mBBBmmmmmmmmBBBm.',
+      '.mBBBBBBBBBBBBBBm.',
+      '..mmmmmmmmmmmmmm..'
+    ];
+    const chain = [
+      '..s...',
+      '..s...',
+      '.s.s..',
+      '.s.s..',
+      '..s...',
+      '..s...',
+      '.s.s..',
+      '.s.s..',
+      '..s...',
+      '..s...',
+      '.s.s..',
+      '.s.s..',
+      '..s...',
+      '..s...',
+      '.s.s..',
+      '.t.t..',
+      '..t...',
+      '......'
+    ];
+    const pillar = [
+      'nnnnnnnnnnnn',
+      'nBBBBBBBBBBn',
+      'nBwwwwwwwwBn',
+      'nBBBBBBBBBBn',
+      'nnnnnnnnnnnn',
+      '..nBBBBBBn..',
+      '..nBdBBBbn..',
+      '..nBBBBBbn..',
+      '..nBBBBBBn..',
+      '..nBdBBBBn..',
+      '..nBBBBBbn..',
+      '..nBBBBBBn..',
+      '..nBBBBBBn..',
+      '..nBdBBBBn..',
+      '..nBBBBBbn..',
+      '..nBBBBBBn..',
+      '..nBBBBBBn..',
+      '..nBdBBBBn..',
+      '..nBBBBBbn..',
+      '..nBBBBBBn..',
+      '..nBBBBBBn..',
+      'nnnnnnnnnnnn',
+      'nBBBBBBBBBBn',
+      'nBBBBBBBBBBn',
+      'nnnnnnnnnnnn'
+    ];
+    const frames = walk.map(r => pxPlot(r, pal, sc));
+    frames.push(pxPlot(slash, pal, sc));
+    // wall strip (repeating bricks)
+    const tw = 16 * sc, tileN = 8;
+    const wall = document.createElement('canvas'); wall.width = tw * tileN; wall.height = tw * 4;
+    const wz = wall.getContext('2d'); wz.imageSmoothingEnabled = false;
+    const b1 = pxPlot(brick, pal, sc), b2 = pxPlot(brick2, pal, sc);
+    for (let row = 0; row < 4; row++) for (let i = 0; i < tileN; i++) wz.drawImage((row + i) % 2 ? b1 : b2, i * tw, row * tw);
+    const fl = pxPlot(floor, pal, sc);
+    const floorS = document.createElement('canvas'); floorS.width = tw * tileN; floorS.height = tw;
+    const fz = floorS.getContext('2d'); fz.imageSmoothingEnabled = false;
+    for (let i = 0; i < tileN; i++) fz.drawImage(fl, i * tw, 0);
+    DG.art = {
+      frames, wall, floor: floorS, tw,
+      torch: [pxPlot(torchA, pal, sc), pxPlot(torchB, pal, sc)],
+      door: pxPlot(door, pal, sc), chain: pxPlot(chain, pal, sc), pillar: pxPlot(pillar, pal, sc)
+    };
+    return DG.art;
+  }
+  function dungeon(x, W, H, u, st, dt) {
+    dt = dt > 0 ? dt : 0.033;
+    const S = safeArea(W, H, u), art = bakeDungeon();
+    x.fillStyle = '#0a080c'; x.fillRect(0, 0, W, H);
+    x.save();
+    x.beginPath(); x.rect(S.left, S.top, S.right - S.left, S.bot - S.top); x.clip();
+    x.imageSmoothingEnabled = false;
+    const short = S.h < 155;
+    const lavaH = Math.max(8, Math.round((short ? 0.10 : 0.12) * S.h));
+    const floorY = S.bot - lavaH;
+    const world = art.tw; // baked tile width in sprite pixels
+    const viewH = floorY - S.top;
+    // scale so ~3.2 brick rows fill the wall, character stays in frame
+    const scale = Math.max(0.45, Math.min(viewH / (art.wall.height + art.floor.height * 0.2), short ? 0.85 : 1.15));
+    const tw = world * scale;
+    const speed = A.real ? (22 + 70 * A.energy + 90 * A.K) * (S.h / 150) : 0;
+    DG.x += speed * dt;
+    if (A.real && A.K > 0.55) DG.slash = 1;
+    if (A.real) DG.slash *= Math.exp(-dt / 0.16); else DG.slash = 0;
+
+    const blitTile = (img, wx, wy, sc) => {
+      const dw = img.width * sc, dh = img.height * sc;
+      x.drawImage(img, 0, 0, img.width, img.height, Math.round(wx), Math.round(wy), Math.round(dw), Math.round(dh));
+    };
+    // far wall (slow parallax)
+    const far = DG.x * 0.28, mid = DG.x * 0.62, near = DG.x;
+    const wallH = art.wall.height * scale, wallY = floorY - art.floor.height * scale - wallH;
+    const startFar = S.left - (far % (art.wall.width * scale));
+    for (let px = startFar; px < S.right + tw; px += art.wall.width * scale) blitTile(art.wall, px, wallY, scale);
+    // dim the far wall
+    x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(S.left, wallY, S.right - S.left, wallH);
+
+    const flH = art.floor.height * scale;
+    // mid props: doors, pillars, chains, torches — deterministic by tile index
+    const tile = tw;
+    const t0 = Math.floor((mid - (S.right - S.left)) / tile) - 1, t1 = Math.floor((mid + (S.right - S.left) * 2) / tile) + 2;
+    const flick = A.real ? A.t * (7 + 10 * A.energy) + A.K * 9 : 0;
+    for (let t = t0; t <= t1; t++) {
+      const sx = S.left + t * tile - mid;
+      if (t % 9 === 2) blitTile(art.pillar, sx + tile * 0.15, floorY - art.floor.height * scale - art.pillar.height * scale, scale);
+      if (t % 13 === 5) blitTile(art.door, sx, floorY - art.floor.height * scale - art.door.height * scale, scale);
+      const visTop = Math.max(S.top + 4 * u, wallY);
+      if (t % 7 === 3) blitTile(art.chain, sx + tile * 0.4, visTop, scale);
+      if (t % 5 === 1) {
+        const fr = ((Math.floor(flick + t * 1.7) % 2) + 2) % 2;
+        const torchH = art.torch[0].height * scale;
+        const ty = Math.min(floorY - flH - torchH - 2 * scale, visTop + (t % 2 ? 0.12 : 0.28) * Math.max(8, floorY - flH - visTop - torchH));
+        blitTile(art.torch[fr], sx + tile * 0.15, ty, scale);
+        // torch glow
+        const gx = sx + tile * 0.15 + art.torch[0].width * scale * 0.5, gy = ty + 4 * scale;
+        const glow = x.createRadialGradient(gx, gy, 1, gx, gy, 22 * scale);
+        const a = 0.18 + 0.22 * (A.real ? A.K : 0) + 0.08 * Math.abs(Math.sin(flick + t));
+        glow.addColorStop(0, `rgba(255,180,60,${a})`); glow.addColorStop(1, 'rgba(255,80,0,0)');
+        x.fillStyle = glow; x.beginPath(); x.arc(gx, gy, 22 * scale, 0, TAU); x.fill();
+      }
+    }
+
+    // floor
+    const startN = S.left - (near % (art.floor.width * scale));
+    for (let px = startN; px < S.right + tw; px += art.floor.width * scale) blitTile(art.floor, px, floorY - flH, scale);
+
+    // lava / spectrum grate under the floor, driven by st.vfreq bands
+    const nBar = 20, bw = (S.right - S.left) / nBar;
+    for (let i = 0; i < nBar; i++) {
+      const lv = band((i + 0.5) / nBar), h = Math.max(2, lv * lavaH);
+      x.fillStyle = lv > 0.72 ? '#ffe08a' : (lv > 0.4 ? '#ff6a18' : '#8a1808');
+      x.globalAlpha = 0.35 + 0.65 * lv;
+      const X = Math.round(S.left + i * bw);
+      x.fillRect(X, floorY + lavaH - h, Math.ceil(bw) - 1, h);
+      if (A.real && lv > 0.15) { x.fillStyle = '#fff3c0'; x.globalAlpha = 0.35 * lv; x.fillRect(X, floorY + lavaH - h, Math.ceil(bw) - 1, 2); }
     }
     x.globalAlpha = 1;
+
+    // skeleton on a fixed screen X, walk cycle from distance + slash on the kick
+    const step = Math.floor(DG.x / Math.max(4, tw * 0.28));
+    const fi = DG.slash > 0.28 ? 4 : ((step % 4) + 4) % 4;
+    const spr = art.frames[fi];
+    const destH = Math.min(spr.height * scale, (floorY - flH) - (S.top + 4));
+    const destW = spr.width * (destH / spr.height);
+    const hx = S.left + (S.right - S.left) * 0.26;
+    const hy = floorY - flH - destH + (fi % 2 === 1 && fi < 4 ? scale : 0);
+    x.drawImage(spr, 0, 0, spr.width, spr.height, Math.round(hx), Math.round(hy), Math.round(destW), Math.round(destH));
+
+    const sPix = Math.max(1, Math.min(2, u > 1.3 ? 2 : 1));
+    if (typeof ptext === 'function') ptext(x, 'STAGE 01', S.left + 6 * u, S.top + 4 * u, sPix, '#e8d8a8');
+    x.imageSmoothingEnabled = true;
+    x.restore();
+  }
+
+  /* 9. 3D PIPES — glossy right-angle pipes with perfect-circle ball joints, growth pulsed to the beat */
+  const PP = {key: '', pipes: [], occ: null, fade: 0, nseg: 0, nx: 0, ny: 0, nz: 0};
+  const PCOLS = ['#e23b3b', '#3bc46a', '#3b7ae2', '#e2c03b', '#c43be2', '#3be2d2', '#e2783b', '#e8e8f0'];
+  function shade(col, k) { return k >= 1 ? mix(col, '#ffffff', Math.min(0.85, (k - 1) * 0.9)) : mix(col, '#000000', Math.min(0.9, 1 - k)); }
+  function pKey(x, y, z) { return (x | 0) + ',' + (y | 0) + ',' + (z | 0); }
+  function pipesSpawn(nx, ny, nz) {
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    for (let tries = 0; tries < 16; tries++) {
+      const p = {x: (Math.random() * nx) | 0, y: (Math.random() * ny) | 0, z: (Math.random() * nz) | 0};
+      const k = pKey(p.x, p.y, p.z); if (PP.occ.has(k)) continue;
+      const d = dirs[(Math.random() * 6) | 0];
+      PP.occ.add(k);
+      PP.pipes.push({pts: [p], dir: d, prog: 0, col: PCOLS[(Math.random() * PCOLS.length) | 0], alive: true, ball: true});
+      return true;
+    }
+    return false;
+  }
+  function pipesTurn(pipe, nx, ny, nz) {
+    const h = pipe.pts[pipe.pts.length - 1], dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    const back = [-pipe.dir[0], -pipe.dir[1], -pipe.dir[2]];
+    const opts = [];
+    for (let i = 0; i < 6; i++) {
+      const d = dirs[i]; if (d[0] === back[0] && d[1] === back[1] && d[2] === back[2]) continue;
+      const nx_ = h.x + d[0], ny_ = h.y + d[1], nz_ = h.z + d[2];
+      if (nx_ < 0 || ny_ < 0 || nz_ < 0 || nx_ >= nx || ny_ >= ny || nz_ >= nz) continue;
+      if (PP.occ.has(pKey(nx_, ny_, nz_))) continue;
+      opts.push(d);
+    }
+    if (!opts.length) { pipe.alive = false; return false; }
+    const straight = opts.find(d => d[0] === pipe.dir[0] && d[1] === pipe.dir[1] && d[2] === pipe.dir[2]);
+    // kick prefers a turn; otherwise usually keep going
+    let pick;
+    if (A.K > 0.55 && opts.length > 1) {
+      const turns = opts.filter(d => !(d[0] === pipe.dir[0] && d[1] === pipe.dir[1] && d[2] === pipe.dir[2]));
+      pick = (turns.length ? turns : opts)[(Math.random() * (turns.length || opts.length)) | 0];
+    } else if (straight && Math.random() < 0.62) pick = straight;
+    else pick = opts[(Math.random() * opts.length) | 0];
+    pipe.dir = pick;
+    return true;
+  }
+  function pipes(x, W, H, u, st, dt) {
+    dt = dt > 0 ? dt : 0.033;
+    const S = safeArea(W, H, u);
+    x.fillStyle = '#000000'; x.fillRect(0, 0, W, H);
+    x.save();
+    x.beginPath(); x.rect(S.left, S.top, S.right - S.left, S.bot - S.top); x.clip();
+    x.imageSmoothingEnabled = true;
+    const pad = 10 * u, short = S.h < 155;
+    const nx = short ? 8 : Math.max(8, Math.round((S.right - S.left) / 78));
+    const ny = short ? 4 : Math.max(4, Math.round(S.h / 70));
+    const nz = short ? 6 : 8;
+    const key = W + 'x' + H + 'x' + nx + 'x' + ny + 'x' + nz;
+    if (PP.key !== key) { PP.key = key; PP.occ = new Set(); PP.pipes = []; PP.nseg = 0; PP.fade = 0; pipesSpawn(nx, ny, nz); pipesSpawn(nx, ny, nz); }
+    const cW = S.right - S.left - pad * 2, cH = S.h - pad * 2;
+    const cell = Math.min(cW / ((nx - 1) + (nz - 1) * 0.45), cH / ((ny - 1) + (nz - 1) * 0.35));
+    const r = cell * 0.22, br = r * 1.28;
+    const ox = S.left + (S.right - S.left - ((nx - 1) + (nz - 1) * 0.45) * cell) / 2;
+    const oy = S.top + pad + (nz - 1) * cell * 0.35;
+    const proj = (ix, iy, iz) => ({x: ox + ix * cell + iz * cell * 0.45, y: oy + iy * cell - iz * cell * 0.35, z: iz * 100 + ix * 2 - iy});
+
+    if (PP.fade > 0) {
+      PP.fade -= dt / 0.45;
+      if (PP.fade <= 0) { PP.occ = new Set(); PP.pipes = []; PP.nseg = 0; PP.fade = 0; pipesSpawn(nx, ny, nz); pipesSpawn(nx, ny, nz); }
+    } else if (A.real) {
+      const spd = (1.5 + 3.4 * A.energy + 5.0 * A.K);
+      if (A.K > 0.65 && PP.pipes.length < 3) pipesSpawn(nx, ny, nz);
+      for (let i = 0; i < PP.pipes.length; i++) {
+        const p = PP.pipes[i]; if (!p.alive) continue;
+        p.prog += spd * dt;
+        while (p.prog >= 1 && p.alive) {
+          p.prog -= 1;
+          const h = p.pts[p.pts.length - 1];
+          if (!pipesTurn(p, nx, ny, nz)) break;
+          const nxt = {x: h.x + p.dir[0], y: h.y + p.dir[1], z: h.z + p.dir[2]};
+          PP.occ.add(pKey(nxt.x, nxt.y, nxt.z));
+          p.pts.push(nxt);
+          p.ball = Math.random() < 0.38 || A.K > 0.5;
+          PP.nseg++;
+        }
+      }
+      if (PP.nseg > 70 || PP.pipes.every(p => !p.alive)) PP.fade = 1;
+    }
+
+    const prims = [];
+    for (let i = 0; i < PP.pipes.length; i++) {
+      const p = PP.pipes[i], pts = p.pts;
+      for (let k = 0; k < pts.length; k++) {
+        const a = pts[k], A2 = proj(a.x, a.y, a.z);
+        const isHead = k === pts.length - 1;
+        if (k > 0) {
+          const b = pts[k - 1], B2 = proj(b.x, b.y, b.z);
+          prims.push({t: 'c', ax: B2.x, ay: B2.y, bx: A2.x, by: A2.y, z: (A2.z + B2.z) / 2, col: p.col, r});
+        }
+        if (!isHead || p.prog <= 0 || !p.alive) {
+          if (k === 0 || p.ball || k === pts.length - 1) prims.push({t: 's', x: A2.x, y: A2.y, z: A2.z + 0.5, col: p.col, r: k === 0 ? br : r * 1.08});
+        }
+        if (isHead && p.alive) {
+          const nx_ = a.x + p.dir[0] * p.prog, ny_ = a.y + p.dir[1] * p.prog, nz_ = a.z + p.dir[2] * p.prog;
+          const H2 = proj(nx_, ny_, nz_);
+          prims.push({t: 'c', ax: A2.x, ay: A2.y, bx: H2.x, by: H2.y, z: (A2.z + H2.z) / 2, col: p.col, r});
+          prims.push({t: 's', x: H2.x, y: H2.y, z: H2.z + 0.6, col: p.col, r: br});
+        }
+      }
+    }
+    prims.sort((a, b) => a.z - b.z);
+    for (let i = 0; i < prims.length; i++) {
+      const p = prims[i];
+      if (p.t === 'c') {
+        const dx = p.bx - p.ax, dy = p.by - p.ay, len = Math.hypot(dx, dy) || 1;
+        const px = -dy / len * p.r, py = dx / len * p.r;
+        const g = x.createLinearGradient(p.ax - px, p.ay - py, p.ax + px, p.ay + py);
+        g.addColorStop(0, shade(p.col, 0.22)); g.addColorStop(0.18, shade(p.col, 1.25)); g.addColorStop(0.42, shade(p.col, 1.0));
+        g.addColorStop(0.78, shade(p.col, 0.5)); g.addColorStop(1, shade(p.col, 0.15));
+        x.fillStyle = g; x.beginPath();
+        x.moveTo(p.ax + px, p.ay + py); x.lineTo(p.bx + px, p.by + py); x.lineTo(p.bx - px, p.by - py); x.lineTo(p.ax - px, p.ay - py); x.closePath(); x.fill();
+      } else {
+        const g = x.createRadialGradient(p.x - p.r * 0.35, p.y - p.r * 0.38, p.r * 0.06, p.x, p.y, p.r);
+        g.addColorStop(0, '#ffffff'); g.addColorStop(0.14, shade(p.col, 1.3)); g.addColorStop(0.48, p.col);
+        g.addColorStop(0.82, shade(p.col, 0.42)); g.addColorStop(1, shade(p.col, 0.16));
+        x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, p.r, 0, TAU); x.fill();
+      }
+    }
+    if (PP.fade > 0) { x.fillStyle = `rgba(0,0,0,${1 - Math.max(0, PP.fade)})`; x.fillRect(S.left, S.top, S.right - S.left, S.bot - S.top); }
+    x.restore();
   }
 
   /* 10. CANDY BURST — candy-paint flake explosion on the kick, metallic particles */
@@ -527,7 +998,7 @@
     x.fillStyle = cg; x.beginPath(); x.arc(ox, oy, core, 0, TAU); x.fill();
   }
 
-  const PATS = [space, typeA, typeB, typeC, typeD, chrome, dolphin, needles, vinyl, candy];
+  const PATS = [space, typeA, typeB, typeC, typeD, chrome, dolphin, dungeon, pipes, candy];
 
   const hhmm = () => new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Chicago'}).replace(/\s?[AP]M/, '');
   function draw(v, st, W, H) {
@@ -546,7 +1017,7 @@
   const AUTO = 3;   // no saved choice yet: TYPE-C bar meters come up by themselves while the stream plays
   const save = st => { st.vizAuto = false; try { localStorage.setItem('etb.viz', String(st.viz)); } catch (_) {} };
   function select(i, st) { st.viz = (st.viz === i) ? -1 : i; save(st); }
-  function next(st) { st.viz = st.viz >= 9 ? -1 : st.viz + 1; save(st); }   // tap on the display glass (phones): normal → SPACE → A-D → CHROME → DOLPHIN → NEEDLE → VINYL → CANDY → normal
+  function next(st) { st.viz = st.viz >= 9 ? -1 : st.viz + 1; save(st); }   // tap on the display glass (phones): normal → SPACE → A-D → CHROME → DOLPHIN → DUNGEON → PIPES → CANDY → normal
   function off(st) { st.viz = -1; save(st); }
   function auto(st) { if (st.vizAuto) st.viz = st.playing ? AUTO : -1; }
   function keys(root, st) {   // keep the lit key in sync with the active pattern (per mounted deck)

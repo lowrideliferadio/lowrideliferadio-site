@@ -7,8 +7,8 @@
   const cv = (id, x, y, w, h) => `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><canvas data-vfd="${id}" data-w="${w}" data-h="${h}"></canvas><i class="glass"></i></div>`;
   const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>E.T.TATTOO</b><small>${model}</small></span></div>`;
   const ICON = {play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'};
-  const VIZK = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D', 'CHROME', 'DOLPHIN', 'NEEDLE', 'VINYL', 'CANDY'];
-  const VIZN = ['Space Producer', 'Type-A', 'Type-B', 'Type-C bar meter', 'Type-D', 'Chrome spectrum bars', '90s dolphin LCD', 'Neon dash VU needles', 'Vinyl-groove ripple', 'Candy-paint particle burst'];
+  const VIZK = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D', 'CHROME', 'DOLPHIN', 'DUNGEON', 'PIPES', 'CANDY'];
+  const VIZN = ['Space Producer', 'Type-A', 'Type-B', 'Type-C bar meter', 'Type-D', 'Chrome spectrum bars', '90s dolphin LCD', '8-bit dungeon crawler', '3D pipes screensaver', 'Candy-paint particle burst'];
   // Spectrum Analyzer keys (js/viz.js): row 0 = original five, row 1 = the five lowrider patterns, same layout on every deck
   const vizRow = (x0, y0, w, h, gap, cls = '', row = 0) => VIZK.slice(row * 5, row * 5 + 5).map((t, i) => btn('viz' + (row * 5 + i + 1), x0 + i * (w + gap), y0, w, h, 'key vizk ' + cls, `<em>${t}</em><i class="lamp"></i>`, 'Spectrum analyzer: ' + VIZN[row * 5 + i])).join('');
   const vizOn = (V, k, st, root, W, H) => { if (!window.ETB_VIZ) return false; ETB_VIZ.keys(root, st); if (st.viz < 0 || !V[k]) return false; ETB_VIZ.draw(V[k], st, W, H); return true; };
