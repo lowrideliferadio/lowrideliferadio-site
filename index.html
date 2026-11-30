@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- etb-player 20261129-play4 -->
+<!-- etb-player 20261130-editor1 -->
 <html lang="en">
 <head>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -17,14 +17,14 @@
 <link rel="preload" href="assets/Orbitron.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/Rajdhani-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="assets/bg/flake-tile.webp">
-<link rel="stylesheet" href="css/site.css?v=20261129-onair2">
+<link rel="stylesheet" href="css/site.css?v=20261130-editor1">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main" data-copy="skip">Skip to content</a>
 <header class="top">
   <a class="logo" href="#" aria-label="Lowride Life Radio home"><img class="llr-word" src="assets/brand/llr-wordmark.webp" alt="Lowride Life Radio" width="782" height="148"></a>
-  <nav aria-label="Sections"><a href="#schedule">Schedule</a><a href="#recent">Recent</a><a href="#map">Map</a><a href="#socials">Follow</a></nav>
-  <span class="onair-pill"><i></i><span>ON AIR</span></span>
+  <nav aria-label="Sections"><a href="#schedule" data-copy="nav_schedule">Schedule</a><a href="#recent" data-copy="nav_recent">Recent</a><a href="#map" data-copy="nav_map">Map</a><a href="#socials" data-copy="nav_follow">Follow</a></nav>
+  <span class="onair-pill"><i></i><span data-copy="onair">ON AIR</span></span>
 </header>
 
 <div id="banner" class="banner" hidden></div>
@@ -44,8 +44,8 @@
     <div class="np">
       <div class="art" aria-hidden="true"><picture><source type="image/webp" srcset="assets/now-logo-116.webp?v=20261129-art5 116w, assets/now-logo-428.webp?v=20261129-art5 428w" sizes="58px"><img src="assets/now-logo-116.png?v=20261129-art5" srcset="assets/now-logo-116.png?v=20261129-art5 116w, assets/now-logo-428.png?v=20261129-art5 428w" sizes="58px" width="58" height="58" alt=""></picture></div>
       <div class="meta"><small id="npShow">AUTO DJ</small><b id="npTitle">Lowride Life Radio</b><span id="npArtist">Underground hip hop · live 24/7</span></div>
-      <div class="lis"><b id="npLis">0</b><small>LISTENING</small></div>
-      <button class="recon" data-act="reconnect" aria-label="Reconnect the stream">↻<small>RECONNECT</small></button>
+      <div class="lis"><b id="npLis">0</b><small data-copy="listening">LISTENING</small></div>
+      <button class="recon" data-act="reconnect" aria-label="Reconnect the stream">↻<small data-copy="reconnect">RECONNECT</small></button>
     </div>
     <p id="npStatus" class="np-status" role="status" hidden></p>
     <p id="volReadout" class="vol-read" aria-live="polite">VOL 100%</p>
@@ -53,24 +53,24 @@
       <button data-act="voldn" aria-label="Volume down">−</button>
       <button data-act="play" class="big" aria-label="Play / pause"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 5l12 7-12 7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
       <button data-act="volup" aria-label="Volume up">+</button>
-      <button data-act="mute" aria-label="Mute">MUTE</button>
-      <button data-act="disp" aria-label="Change display">DISP</button>
+      <button data-act="mute" aria-label="Mute" data-copy="mute">MUTE</button>
+      <button data-act="disp" aria-label="Change display" data-copy="disp">DISP</button>
     </div>
     <div class="pgrid" role="group" aria-label="Presets"></div>
     <p class="exdata">EXAMPLE DATA — preview mode</p>
   </div>
 </section>
 
-<section id="schedule" class="sec"><h2><span>F2</span>Schedule</h2><ul id="shows" class="recent"></ul></section>
-<section id="recent" class="sec"><h2><span>F3</span>Recently played</h2><ol id="recentList" class="recent"></ol></section>
-<section id="map" class="sec"><h2><span>F4</span>Listening worldwide</h2>
+<section id="schedule" class="sec"><h2><span class="tag">F2</span><span data-copy="heading_schedule">Schedule</span></h2><ul id="shows" class="recent"></ul></section>
+<section id="recent" class="sec"><h2><span class="tag">F3</span><span data-copy="heading_recent">Recently played</span></h2><ol id="recentList" class="recent"></ol></section>
+<section id="map" class="sec"><h2><span class="tag">F4</span><span data-copy="heading_map">Listening worldwide</span></h2>
   <figure class="atlas globe-mode">
-    <figcaption class="atlas-head"><small>Lowride Life Radio · Live Listener Globe</small><strong>The Lowride World</strong><em>Every dot is somebody riding with us right now</em></figcaption>
+    <figcaption class="atlas-head"><small data-copy="atlas_kicker">Lowride Life Radio · Live Listener Globe</small><strong data-copy="atlas_title">The Lowride World</strong><em data-copy="atlas_sub">Every dot is somebody riding with us right now</em></figcaption>
     <div class="globe" role="img" aria-label="Spinning 3D Earth showing where listeners are tuned in right now">
       <div class="globe-labels" aria-hidden="true"></div>
-      <div class="atlas-plate atlas-live" aria-hidden="true"><b id="mapNow">–</b><small>listening now</small><span id="mapCountries"></span></div>
-      <div class="atlas-plate atlas-key" aria-hidden="true"><small>Listeners per city</small><span><i style="--s:9px"></i>1</span><span><i style="--s:13px"></i>10</span><span><i style="--s:20px"></i>50+</span></div>
-      <p class="globe-hint" aria-hidden="true">Drag to spin</p>
+      <div class="atlas-plate atlas-live" aria-hidden="true"><b id="mapNow">–</b><small data-copy="map_now">listening now</small><span id="mapCountries"></span></div>
+      <div class="atlas-plate atlas-key" aria-hidden="true"><small data-copy="map_key">Listeners per city</small><span><i style="--s:9px"></i>1</span><span><i style="--s:13px"></i>10</span><span><i style="--s:20px"></i>50+</span></div>
+      <p class="globe-hint" aria-hidden="true" data-copy="globe_hint">Drag to spin</p>
     </div>
     <div class="map atlas-map"><img src="assets/map/world-atlas-1200.webp?v=20261129-map1" srcset="assets/map/world-atlas-1200.webp?v=20261129-map1 1200w, assets/map/world-atlas-2000.webp?v=20261129-map1 2000w" sizes="(min-width:1120px) 1088px, 96vw" alt="Shaded-relief world map with circular North and South polar insets, showing where listeners are tuned in right now" loading="lazy" decoding="async" width="2000" height="1253">
       <div class="atlas-labels" aria-hidden="true"><span style="left:15%;top:55%">Pacific<br>Ocean</span><span style="left:40%;top:39%">Atlantic<br>Ocean</span><span style="left:70%;top:62%">Indian<br>Ocean</span><span style="left:93%;top:59%">Pacific<br>Ocean</span><span class="sm" style="left:56%;top:84%">Southern Ocean</span><span class="pole" style="left:8.45%;top:26.6%">North</span><span class="pole" style="left:91.55%;top:26.6%">South</span></div>
@@ -79,12 +79,12 @@
     <p class="atlas-foot">Earth imagery: NASA Visible Earth Blue Marble &amp; Black Marble (public domain) · Day and night drawn for right now</p>
   </figure>
   <p id="mapInfo" class="muted"></p><p class="fine attr">City-level only · no personal data · <a href="https://db-ip.com" rel="noopener">IP Geolocation by DB-IP</a> · <span style="white-space:nowrap">Earth: <a href="https://visibleearth.nasa.gov/" rel="noopener">NASA</a></span></p></section>
-<section id="socials" class="sec"><h2><span>F5</span>Follow</h2><div id="socialLinks" class="socials"></div></section>
+<section id="socials" class="sec"><h2><span class="tag">F5</span><span data-copy="heading_follow">Follow</span></h2><div id="socialLinks" class="socials"></div></section>
 </main>
-<footer class="foot"><img src="assets/logo-96.webp" alt="" width="28" height="28" loading="lazy"><span>© Lowride Life Radio · Player by E.T.TATTOO</span><a href="#main">Back to top</a></footer>
+<footer class="foot"><img src="assets/logo-96.webp" alt="" width="28" height="28" loading="lazy"><span data-copy="footer">© Lowride Life Radio · Player by E.T.TATTOO</span><a href="#main" data-copy="back_to_top">Back to top</a></footer>
 <div id="mini" class="mini" hidden><div class="mini-art" aria-hidden="true"><picture><source type="image/webp" srcset="assets/mini-logo.webp?v=20261128b"><img src="assets/mini-logo.png?v=20261128b" width="44" height="44" alt=""></picture></div><div class="mini-t"><b id="miniTitle">Lowride Life Radio</b><span id="miniArtist">Live 24/7</span></div>
   <button data-act="reconnect" class="mini-k" aria-label="Reconnect stream">↻</button><button data-act="play" class="mini-k play" aria-label="Play / pause"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 5l12 7-12 7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="js/config.js?v=20261129-viz2"></script><script src="js/plates.js?v=20261128a"></script><script src="js/bg.js?v=20261128a"></script><script src="js/vfd.js?v=20261128a" defer></script><script src="js/viz.js?v=20261129-viz3" defer></script><script src="js/decks.js?v=20261129-vol1" defer></script><script src="js/demo.js?v=20261128a" defer></script><script src="js/videodeck.js?v=20261128a" defer></script><script src="js/globe.js?v=20261129-globe1" defer></script><script src="js/app.js?v=20261129-dry1" defer></script><script src="js/touch.js?v=20261129-tap1" defer></script><script src="js/colors.js?v=20261129-onair2" defer></script>
+<script src="js/config.js?v=20261129-viz2"></script><script src="js/plates.js?v=20261128a"></script><script src="js/bg.js?v=20261128a"></script><script src="js/vfd.js?v=20261128a" defer></script><script src="js/viz.js?v=20261129-viz3" defer></script><script src="js/decks.js?v=20261129-vol1" defer></script><script src="js/demo.js?v=20261128a" defer></script><script src="js/videodeck.js?v=20261128a" defer></script><script src="js/globe.js?v=20261129-globe1" defer></script><script src="js/app.js?v=20261130-editor1" defer></script><script src="js/touch.js?v=20261129-tap1" defer></script><script src="js/colors.js?v=20261129-onair2" defer></script>
 </body>
 </html>

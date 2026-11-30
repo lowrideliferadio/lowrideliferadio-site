@@ -500,10 +500,85 @@
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
   const HERO_DEF = 'assets/brand/llr-full.webp';
   let SITE = null, VCFG = {loop: true, shuffle: false, enabled: true};
+  const FONT_HREF = {
+    Inter: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap',
+    Oswald: 'https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&display=swap',
+    Montserrat: 'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap',
+    Rubik: 'https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;800&display=swap',
+    Nunito: 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap',
+    Barlow: 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;800&display=swap',
+    Teko: 'https://fonts.googleapis.com/css2?family=Teko:wght@400;600;700&display=swap',
+    'Russo One': 'https://fonts.googleapis.com/css2?family=Russo+One&display=swap',
+    'Bebas Neue': 'https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap',
+    Anton: 'https://fonts.googleapis.com/css2?family=Anton&display=swap',
+    Audiowide: 'https://fonts.googleapis.com/css2?family=Audiowide&display=swap',
+    Michroma: 'https://fonts.googleapis.com/css2?family=Michroma&display=swap',
+    'Black Ops One': 'https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap',
+    'Chakra Petch': 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&display=swap',
+    'Exo 2': 'https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700;800&display=swap',
+    'Archivo Black': 'https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap'
+  };
+  const LOCAL_FONTS = {Rajdhani: 1, Orbitron: 1};
+  const FONT_SLOT = {body: ['--font-body', '--fs-body', '--fw-body'], headings: ['--font-head', '--fs-head', '--fw-head'], nav: ['--font-nav', '--fs-nav', '--fw-nav'], buttons: ['--font-btn', '--fs-btn', '--fw-btn'], nowplaying: ['--font-np', '--fs-np', '--fw-np'], schedule: ['--font-sched', '--fs-sched', '--fw-sched'], recent: ['--font-recent', '--fs-recent', '--fw-recent'], map: ['--font-map', '--fs-map', '--fw-map'], socials: ['--font-social', '--fs-social', '--fw-social'], footer: ['--font-foot', '--fs-foot', '--fw-foot']};
+  function loadWebFont(name) {
+    if (!name || LOCAL_FONTS[name] || !FONT_HREF[name]) return;
+    const id = 'etb-font-' + name.replace(/\s+/g, '-');
+    if (document.getElementById(id)) return;
+    const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = FONT_HREF[name]; document.head.appendChild(l);
+  }
+  function fontStack(name) { return (/ /.test(name) ? "'" + name + "'" : name) + ', system-ui, sans-serif'; }
+  function hexOp(hex, op) {
+    const h = String(hex || '').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return '';
+    const n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + (Math.max(0, Math.min(100, +op || 0)) / 100).toFixed(3) + ')';
+  }
+  function applyFonts(fonts) {
+    if (!fonts) return;
+    const r = document.documentElement.style;
+    Object.keys(FONT_SLOT).forEach(slot => {
+      const f = fonts[slot]; if (!f) return;
+      const v = FONT_SLOT[slot];
+      if (f.family) { r.setProperty(v[0], fontStack(f.family)); loadWebFont(f.family); }
+      if (f.size) r.setProperty(v[1], (+f.size) + 'px');
+      if (f.weight) r.setProperty(v[2], String(f.weight));
+    });
+    if (document.fonts) document.fonts.ready.then(fit);
+  }
+  function applyLabels(c) {
+    const L = c.labels || {};
+    $$('[data-copy]').forEach(el => {
+      if (!el.dataset.copyDef) el.dataset.copyDef = el.textContent;
+      const v = L[el.dataset.copy];
+      el.textContent = (v != null && String(v).length) ? v : el.dataset.copyDef;
+    });
+    let note = $('#schedNote');
+    if (!note && $('#schedule')) { note = document.createElement('p'); note.id = 'schedNote'; note.className = 'muted'; $('#schedule h2') && $('#schedule h2').after(note); }
+    if (note) { note.textContent = c.schedule_note || ''; note.hidden = !c.schedule_note; }
+  }
+  function applyBorders(b, t) {
+    if (!b && !(t && t.line)) return;
+    const r = document.documentElement.style;
+    if (t && t.line) {
+      const line = hexOp(t.line, t.line_op != null ? t.line_op : 8);
+      if (line) { r.setProperty('--line', line); r.setProperty('--btn-line', line); r.setProperty('--pill-line', line); }
+    }
+    if (t && t.ink) r.setProperty('--ink', t.ink);
+    if (t && t.mute) r.setProperty('--mute', t.mute);
+    if (t && t.link) r.setProperty('--link', t.link);
+    if (t && t.foot) r.setProperty('--foot', t.foot);
+    if (!b) return;
+    if (b.width != null) r.setProperty('--line-w', (+b.width) + 'px');
+    if (b.radius_card != null) r.setProperty('--radius-card', (+b.radius_card) + 'px');
+    if (b.radius_button != null) r.setProperty('--radius-btn', (+b.radius_button) + 'px');
+    if (b.radius_pill != null) r.setProperty('--radius-pill', (+b.radius_pill) + 'px');
+  }
   function applySite(c) {
     if (!c) return; SITE = c; const r = document.documentElement.style, t = c.theme || {};
     if (t.accent) { r.setProperty('--blue', t.accent); r.setProperty('--accent', t.accent); }
     if (t.accent2) r.setProperty('--pink', t.accent2); if (t.bg) r.setProperty('--bg', t.bg);
+    if (t.onair) r.setProperty('--onair', t.onair);
+    applyFonts(c.fonts); applyLabels(c); applyBorders(c.borders, t);
     st.vfd = t.vfd || null;
     if (c.seo) { document.title = c.seo.title; document.querySelector('meta[name=description]')?.setAttribute('content', c.seo.description); }
     $$('.llr-word, .llr-hero img').forEach(i => i.alt = c.station || C.station); C.station = c.station || C.station; C.tagline = c.tagline || C.tagline;
