@@ -427,7 +427,7 @@
     if (cur && (cur.dataset.art === url || cur.getAttribute('src') === url)) return;
     const gen = (box._artGen = (box._artGen || 0) + 1);
     const next = document.createElement('img');
-    next.alt = ''; next.className = 'art-show'; next.dataset.art = url; next.style.opacity = '0';
+    next.alt = (window._npArtAlt || 'Now playing on Lowride Life Radio'); next.className = 'art-show'; next.dataset.art = url; next.style.opacity = '0';
     const go = () => {
       if (box._artGen !== gen) return;
       next.style.opacity = '1';
@@ -465,6 +465,7 @@
     const n = d.now || {}; st.title = [n.artist, n.title].filter(Boolean).join(' - ') || C.station; st.np = n; st.npAt = Date.now() / 1000; st.show = d.show || '';
     TRACK_ART = (n && n.art) ? trackArtUrl(n) : '';
     applyPlayerArt();
+    window._npArtAlt = [n.title, n.artist].filter(Boolean).join(' — ') || (C.station + ' — now playing');
     $('#npTitle').textContent = n.title || C.station; $('#npArtist').textContent = n.artist || C.tagline;
     $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');
