@@ -33,6 +33,11 @@
      (it mutes the element and reroutes sound through AudioContext.destination, which iPhone
      Bluetooth renders filtered/muffled). The AudioContext only runs the muted decode tap for the
      visualizer (gain 0, never audible). Volume = au.volume, linear, max 100%. */
+  /* Playback-only audio session. The page never opens a microphone, so tell iOS this is plain music playback.
+     'playback' keeps the car on normal stereo Bluetooth (A2DP) instead of the muffled hands-free call profile (HFP).
+     Set again before every play() / reconnect, because Safari can drop it when the session is interrupted. */
+  function lockPlaybackSession() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (_) {} }
+  lockPlaybackSession();
   const au = new Audio(); au.crossOrigin = 'anonymous'; au.preload = 'none';
   au.setAttribute('playsinline', ''); au.setAttribute('webkit-playsinline', '');
   au.setAttribute('aria-hidden', 'true');
@@ -121,6 +126,7 @@
   function srcUrl(i) { if (window.ETB_STREAMS) return ETB_STREAMS.pick().url; const u = SOURCES[i] || SOURCES[0]; return u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(); }   // HLS (iPhone, only when live) / low / MP3 picker: js/streams.js
   function startSrc(force) {
     if (!P.want) return Promise.resolve();
+    lockPlaybackSession();
     if (P.starting && P.inflight) return P.inflight;                 // play() already in flight — do not touch src
     if (!force && hasOpenSession()) {                                // session still alive — just play(), never a new ?t=
       return Promise.resolve(au.play()).catch(e => { if (e && e.name === 'AbortError') return; throw e; });
@@ -134,9 +140,9 @@
   }
   async function play() {
     if (PRE) { toast('The 24/7 stream launches soon — check back!'); setStatus('Stream launching soon'); return; }
-    P.want = true;
+    P.want = true; lockPlaybackSession();
     await graph();                                                   // viz-only AudioContext (muted tap). Audio itself is native <audio>.
-    resumeAC();                                                      // Do not set navigator.audio session type.
+    resumeAC();
     if (P.starting) { sync(); return; }
     try {
       if (hasOpenSession() && !au.error) await startSrc(false);
@@ -218,7 +224,8 @@
     if (document.visibilityState === 'visible' && au.paused && hasOpenSession()) au.play().catch(() => {});
   }
   setInterval(liveWatch, 2000);
-  function wake() {                                                  // back on screen / network back / bfcache restore: don't wait for the next tick
+  function wake() {                                                  // back on screen
+    lockPlaybackSession();                                             // back on screen / network back / bfcache restore: don't wait for the next tick
     if (!P.want || P.starting) return;
     if (au.error || au.ended || (!au.paused && au.readyState < 3)) { P.tries = 0; scheduleReconnect(au.error ? 'error' : au.ended ? 'ended' : 'stalled'); }
     else if (au.paused && hasOpenSession()) au.play().catch(() => {});

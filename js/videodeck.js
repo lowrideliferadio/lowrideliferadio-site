@@ -13,7 +13,8 @@
   };
   const W = 1000, H = 560;
   const V = document.createElement('video'); V.muted = true; V.defaultMuted = true; V.playsInline = true; V.setAttribute('playsinline', ''); V.setAttribute('muted', '');
-  V.preload = 'metadata'; V.disablePictureInPicture = true; V.setAttribute('aria-label', 'Station video');
+  V.preload = 'metadata'; V.volume = 0; V.disablePictureInPicture = true; V.disableRemotePlayback = true; V.setAttribute('aria-label', 'Station video');
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const S = {list: [], i: 0, loop: true, shuffle: false, overlay: true, wanted: true, enabled: true};
   let stage = null, root = null;
 
@@ -33,7 +34,7 @@
       ${keys}
       <div class="vscreen" style="left:104px;top:36px;width:840px;height:416px"><div class="vhold"></div>
         <div class="vover"><small>E.T.TATTOO VIDEO</small><b data-v="title">—</b><span data-v="sub"></span></div>
-        <div class="vclock" data-v="time">00:00 / 00:00</div><div class="vbadge" data-v="badge">${matchMedia('(pointer:coarse)').matches ? 'MUTED · TAP 🔈 KEY (LEFT)' : 'MUTED · TAP SPEAKER KEY FOR SOUND'}</div>
+        <div class="vclock" data-v="time">00:00 / 00:00</div><div class="vbadge" data-v="badge">${IOS ? 'VIDEO MUTED · RADIO AUDIO ONLY' : (matchMedia('(pointer:coarse)').matches ? 'MUTED · TAP 🔈 KEY (LEFT)' : 'MUTED · TAP SPEAKER KEY FOR SOUND')}</div>
         <i class="glass big"></i></div>
       <div class="vbar" style="left:104px;top:462px;width:840px;height:58px">${bar}</div>
       <div class="vbrand"><img src="assets/logo-96.webp" alt="" width="22" height="22"><b>E.T.TATTOO</b></div>
@@ -70,6 +71,7 @@
   }
   function act(a) {
     if (a === 'play') { S.wanted = V.paused; V.paused ? V.play().catch(() => {}) : V.pause(); }
+    else if (IOS && (a === 'mute' || a === 'vol+')) { V.muted = true; V.volume = 0; }   // iPhone: the radio is the only sound; an unmuted video would take over the audio session
     else if (a === 'mute') { V.muted = !V.muted; if (!V.muted && V.volume < 0.2) V.volume = 0.6; }
     else if (a === 'vol+') { V.muted = false; V.volume = Math.min(1, V.volume + 0.1); }
     else if (a === 'vol-') { V.volume = Math.max(0, V.volume - 0.1); }
