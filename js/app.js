@@ -106,7 +106,7 @@
      Reconnect only on a real au.error, or if we want to play and the element is paused after play() failed.
      Do not flip MP3/AAC. Do not treat a frozen currentTime as a stall (iOS live Icecast often does not advance it). */
   const SOURCES = [(C.streams || {}).mp3, (C.streams || {}).aac].concat(au.canPlayType('application/vnd.apple.mpegurl') && C.streams && C.streams.hls ? [C.streams.hls] : []).filter(Boolean);
-  const P = {want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, lastBuf: 0, timer: 0, reconnects: 0, starting: false, inflight: null};
+  const P = {pending: false, want: false, src: 0, tries: 0, lastT: 0, lastProg: 0, lastBuf: 0, timer: 0, reconnects: 0, starting: false, inflight: null};
   au.preload = 'none';
   function resumeAC() { if (ac && P.want && ac.state !== 'running') ac.resume().catch(() => {}); }
   function bufEnd() { try { const n = au.buffered.length; return n ? au.buffered.end(n - 1) : 0; } catch (_) { return 0; } }
@@ -125,7 +125,7 @@
     if (!force && hasOpenSession()) {                                // session still alive — just play(), never a new ?t=
       return Promise.resolve(au.play()).catch(e => { if (e && e.name === 'AbortError') return; throw e; });
     }
-    P.starting = true; markProgress();
+    P.starting = true; P.startedAt = performance.now(); markProgress();
     au.src = srcUrl(0);                                              // always MP3; never flip to AAC
     P.src = 0;
     const done = () => { P.starting = false; P.inflight = null; };
@@ -147,27 +147,36 @@
     }
     sync();
   }
-  function stop() { P.want = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; stopTap(); setStatus(''); sync(); }
+  function stop() { P.want = false; P.pending = false; P.starting = false; P.inflight = null; clearTimeout(P.timer); au.pause(); au.removeAttribute('src'); au.load(); st.playing = false; stopTap(); setStatus(''); sync(); }
+  /* Auto-reconnect. Reasons 'error', 'ended' and 'stalled' are "hard": the stream really went away (server restart, Icecast source
+     drop, network change), so we retry on the SAME single <audio> element with a fresh ?t= URL. Backoff ~2 s, 3 s, 5 s, 8 s, then 10 s.
+     P.want (the play state) is never cleared here, so lock-screen / Bluetooth / car controls keep showing "playing" while we retry. */
+  function backoffMs() { return Math.min(10000, 2000 * Math.pow(1.6, Math.min(4, P.tries - 1))) * (0.9 + Math.random() * 0.2); }
+  function recovered() { return !au.error && !au.paused && !au.ended && au.readyState >= 3; }
   function scheduleReconnect(why) {
     if (!P.want || P.starting) return;
-    if (why !== 'error' && why !== 'ended' && (isHolding() || (hasOpenSession() && !au.paused))) return;
-    if (why !== 'error' && why !== 'ended' && !au.error && !au.paused) return;
+    const hard = why === 'error' || why === 'ended' || why === 'stalled';
+    if (P.pending) return;                                           // a retry is already waiting; do not restart its clock or inflate the backoff
+    if (!hard && (isHolding() || (hasOpenSession() && !au.paused))) return;
+    if (!hard && !au.error && !au.paused) return;
     clearTimeout(P.timer); P.tries++; P.reconnects++;
-    const wait = Math.min(8000, 1000 * Math.pow(2, Math.min(3, P.tries - 1))) * (0.8 + Math.random() * 0.4);
+    const wait = backoffMs();
     setStatus(`Reconnecting… (${why})`);
+    P.pending = true;
     P.timer = setTimeout(() => {
+      P.pending = false;
       if (!P.want) return;
-      if (isHolding() || (hasOpenSession() && !au.error && !au.paused)) { setStatus(''); return; }
-      const force = !!(au.error || !hasOpenSession());
-      startSrc(force).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); });
+      if (hard ? recovered() : (isHolding() || (hasOpenSession() && !au.error && !au.paused))) { setStatus(''); return; }
+      const force = hard || !!(au.error || !hasOpenSession());
+      startSrc(force).catch(e => { if (!(e && e.name === 'AbortError') && (au.paused || au.readyState < 3)) scheduleReconnect(hard ? 'stalled' : 'retry failed'); });
     }, wait);
   }
   async function reconnectNow() {                                    // manual Reconnect key only
     if (P.starting) return;
-    P.tries = 0; P.src = 0; P.want = true; clearTimeout(P.timer); await graph(); resumeAC();
+    P.tries = 0; P.src = 0; P.want = true; P.pending = false; clearTimeout(P.timer); await graph(); resumeAC();
     setStatus('Reconnecting…'); startSrc(true).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); }); sync();
   }
-  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; markProgress(); setStatus(''); sync(); });
+  au.addEventListener('playing', () => { st.playing = true; P.tries = 0; P.pending = false; markProgress(); setStatus(''); sync(); });
   au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; markProgress(); } });
   au.addEventListener('progress', () => { if (bufEnd() > P.lastBuf + 0.01 || au.readyState >= 2) markProgress(); });
   au.addEventListener('loadeddata', markProgress);
@@ -190,13 +199,34 @@
   ['playing', 'canplaythrough', 'pause'].forEach(ev => au.addEventListener(ev, () => { if (ev === 'pause' || au.readyState >= 3) clearStall(); }));
   au.addEventListener('ended', () => { if (P.want && !P.starting) scheduleReconnect('ended'); });
   // If we still want playback and the element paused without an error (iOS interrupt), resume play() on the SAME src.
-  setInterval(() => {
-    if (!P.want || P.starting || document.visibilityState !== 'visible') return;
+  // Dead-stream watchdog (runs hidden / screen-locked too): not paused, but starved (readyState < 3) for 10 s means the live stream
+  // dropped without an error event (Icecast source reconnect, server stall) -> hard reconnect. A frozen currentTime alone never counts.
+  let starvedAt = 0;
+  function liveWatch() {
+    if (!P.want) { starvedAt = 0; return; }
+    const now = performance.now();
+    if (P.starting) {                                                // play() hung with no error and no data for 15 s -> retry
+      if (P.startedAt && now - P.startedAt > 15000) { P.starting = false; P.inflight = null; starvedAt = 0; scheduleReconnect('stalled'); }
+      return;
+    }
     if (au.error) { scheduleReconnect('error'); return; }
-    if (au.paused && hasOpenSession()) au.play().catch(() => {});
-  }, 2000);
-  addEventListener('online', () => { if (P.want && au.error) scheduleReconnect('error'); });
-  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play4-dry1' };
+    if (au.ended) { scheduleReconnect('ended'); return; }
+    if (!au.paused && au.readyState < 3 && hasOpenSession()) {
+      if (!starvedAt) starvedAt = now;
+      else if (now - starvedAt > 10000) { starvedAt = 0; scheduleReconnect('stalled'); }
+    } else starvedAt = 0;
+    if (document.visibilityState === 'visible' && au.paused && hasOpenSession()) au.play().catch(() => {});
+  }
+  setInterval(liveWatch, 2000);
+  function wake() {                                                  // back on screen / network back / bfcache restore: don't wait for the next tick
+    if (!P.want || P.starting) return;
+    if (au.error || au.ended || (!au.paused && au.readyState < 3)) { P.tries = 0; scheduleReconnect(au.error ? 'error' : au.ended ? 'ended' : 'stalled'); }
+    else if (au.paused && hasOpenSession()) au.play().catch(() => {});
+    resumeAC();
+  }
+  addEventListener('online', wake); addEventListener('pageshow', wake);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play5-reconnect' };
 
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
