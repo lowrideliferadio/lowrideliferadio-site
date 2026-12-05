@@ -39,7 +39,7 @@ window.ETB_BG = (function () {
     else if (s.type === 'image' && s.url) media.style.background = `url("${encodeURI(s.url)}") 50% 50%/cover no-repeat, #000`;
     else if (s.type === 'video' && s.url) { media.style.background = '#000';
       if (lastVideo !== s.url) { let v = media.querySelector('video'); if (!v) { v = document.createElement('video'); media.appendChild(v); }
-        Object.assign(v, {muted: true, loop: true, autoplay: true, playsInline: true, src: s.url}); v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+        Object.assign(v, {muted: true, defaultMuted: true, volume: 0, disableRemotePlayback: true, loop: true, autoplay: true, playsInline: true, src: s.url}); v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) v.autoplay = false; else v.play().catch(() => {}); lastVideo = s.url; } }
     else media.style.background = '#000';
     const blur = Math.max(0, Math.min(24, +s.blur || 0));
