@@ -183,6 +183,64 @@
     setStatus('Reconnecting…'); startSrc(true).catch(e => { if (!(e && e.name === 'AbortError') && au.paused) scheduleReconnect('retry failed'); }); sync();
   }
   au.addEventListener('playing', () => { st.playing = true; P.tries = 0; P.pending = false; markProgress(); setStatus(''); sync(); });
+  /* Background speed guard (iPhone: leaving Safari for another app). Playback must ALWAYS run at 1.0x.
+     Nothing here ever raises the rate. If anything (browser, OS, lock-screen) moves playbackRate off 1, put it back.
+     Speed is also measured: media seconds played vs real seconds elapsed. Live audio can never play more seconds than real time
+     unless it is being sped up / drained fast, so a ratio well above 1 means runaway playback -> rejoin the live edge at 1.0x. */
+  au.addEventListener('ratechange', () => { if (au.playbackRate !== 1) { BG.rateFixed++; lockRate(); } });
+  const BG = {wall: 0, media: 0, hiddenWall: 0, hiddenMedia: 0, wasHidden: false, resyncs: 0, rateFixed: 0, lastRatio: 1, fastTicks: 0};
+  function lockRate() { try { if (au.defaultPlaybackRate !== 1) au.defaultPlaybackRate = 1; if (au.playbackRate !== 1) au.playbackRate = 1; } catch (_) {} }
+  lockRate();
+  function bgSample() {
+    const w = Date.now(), m = au.currentTime;
+    let ratio = 1;
+    if (BG.wall && P.want && !au.paused && !P.starting && m > BG.media) {
+      const dw = (w - BG.wall) / 1000, dm = m - BG.media;
+      if (dw >= 0.5) ratio = dm / dw;
+    }
+    BG.wall = w; BG.media = m; BG.lastRatio = ratio;
+    return ratio;
+  }
+  const runaway = r => r > 1.2;
+  function resyncLive(why) {                                         // jump to the live edge on a fresh connection, normal speed
+    if (!P.want || P.starting) return;
+    BG.resyncs++; BG.fastTicks = 0; BG.wall = 0;
+    P.pending = false; clearTimeout(P.timer); stopTap();
+    lockRate(); lockPlaybackSession();
+    startSrc(true).catch(() => {}).finally(lockRate);
+  }
+  setInterval(() => {                                                // catches runaway playback while hidden too (if timers still run)
+    lockRate();
+    const r = bgSample();
+    if (runaway(r)) { if (++BG.fastTicks >= 2) resyncLive('fast'); } else BG.fastTicks = 0;
+  }, 2000);
+  function tapBackground() {                                         // page hidden: stop the viz download and drop its queued chunks
+    tap.paused = true; stopTap();
+    if (ac && ac.state === 'running' && !P.want) ac.suspend().catch(() => {});
+  }
+  function tapForeground() {                                         // back on screen: rebuild the viz tap fresh from ctx.currentTime
+    if (!tap.paused) return;
+    tap.paused = false; stopTap(); resumeAC();
+  }
+  function bgHidden() {
+    tapBackground();
+    if (BG.wasHidden) return;
+    BG.wasHidden = true; BG.hiddenWall = Date.now(); BG.hiddenMedia = au.currentTime;
+  }
+  function bgBack(why) {
+    if (document.visibilityState === 'visible') tapForeground();
+    lockRate();
+    if (document.visibilityState !== 'visible') return false;        // e.g. 'online' while still in another app: measure later, on return
+    if (!BG.wasHidden) { bgSample(); return false; }
+    BG.wasHidden = false;
+    const dw = (Date.now() - BG.hiddenWall) / 1000, dm = au.currentTime - BG.hiddenMedia;
+    const ratio = dw >= 2 && dm > 0 ? dm / dw : 1;
+    BG.wall = 0; bgSample();
+    if (!P.want) return false;
+    if (runaway(ratio) || au.playbackRate !== 1) { lockRate(); resyncLive('fast after ' + why); return true; }
+    return false;
+  }
+  au.addEventListener('playing', () => { lockRate(); if (BG.wasHidden && document.visibilityState === 'visible') bgBack('playing'); });
   au.addEventListener('timeupdate', () => { if (au.currentTime !== P.lastT) { P.lastT = au.currentTime; markProgress(); } });
   au.addEventListener('progress', () => { if (bufEnd() > P.lastBuf + 0.01 || au.readyState >= 2) markProgress(); });
   au.addEventListener('loadeddata', markProgress);
@@ -224,16 +282,20 @@
     if (document.visibilityState === 'visible' && au.paused && hasOpenSession()) au.play().catch(() => {});
   }
   setInterval(liveWatch, 2000);
-  function wake() {                                                  // back on screen
+  function wake(why) {                                               // back on screen
     lockPlaybackSession();                                             // back on screen / network back / bfcache restore: don't wait for the next tick
+    if (bgBack(typeof why === 'string' ? why : 'wake')) return;       // was racing in the background -> rejoined live at 1.0x
+    lockRate();
     if (!P.want || P.starting) return;
     if (au.error || au.ended || (!au.paused && au.readyState < 3)) { P.tries = 0; scheduleReconnect(au.error ? 'error' : au.ended ? 'ended' : 'stalled'); }
     else if (au.paused && hasOpenSession()) au.play().catch(() => {});
     resumeAC();
   }
-  addEventListener('online', wake); addEventListener('pageshow', wake);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
-  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play5-reconnect' };
+  addEventListener('online', () => wake('online')); addEventListener('pageshow', () => wake('pageshow')); addEventListener('focus', () => wake('focus'));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake('visible'); else bgHidden(); });
+  addEventListener('pagehide', bgHidden);
+  addEventListener('pageshow', () => { if (document.visibilityState === 'visible') tapForeground(); });
+  window.ETB_PLAYER = { get src() { return au.currentSrc || au.src || ''; }, get reconnects() { return P.reconnects; }, get tries() { return P.tries; }, get index() { return P.src; }, get starting() { return !!P.starting; }, get path() { return AUDIBLE_PATH; }, ver: 'play6-bgspeed', bg: BG };
 
   function setStatus(t) { const e = $('#npStatus'); if (e) { e.textContent = t; e.hidden = !t; } }
   if ('mediaSession' in navigator) {   // lock screen / car head unit / headset buttons
@@ -251,7 +313,7 @@
      Gain is 0, so it never comes out of the speakers. Never invent bins. */
   const BR_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
   const BR_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
-  const tap = {on: false, ab: null, an: null, mute: null, freq: null, wave: null, nextT: 0, pending: 0, stopT: 0, failAt: 0};
+  const tap = {on: false, ab: null, an: null, mute: null, freq: null, wave: null, nextT: 0, pending: 0, stopT: 0, failAt: 0, srcs: [], gen: 0, paused: false};
   function mp3FrameLen(b, i) {
     if (i + 4 > b.length) return 0;
     if (b[i] !== 0xff || (b[i + 1] & 0xe0) !== 0xe0) return 0;
@@ -264,20 +326,23 @@
   }
   function stopTap() {
     if (tap.ab) { try { tap.ab.abort(); } catch (_) {} }
+    tap.gen++;                                                       // late decode callbacks from this run are ignored
+    for (const s of tap.srcs) { try { s.onended = null; s.stop(); } catch (_) {} try { s.disconnect(); } catch (_) {} }   // drop queued/playing viz chunks
+    tap.srcs = [];
     tap.on = false; tap.ab = null; tap.pending = 0; tap.nextT = 0; tap.stopT = 0;
   }
   function stopTapSoon() {
     if (tap.on && st.vfreq !== tap.freq && !tap.stopT) tap.stopT = setTimeout(() => { tap.stopT = 0; if (tap.on && st.vfreq !== tap.freq) stopTap(); }, 1500);
   }
   function startTap() {
-    if (tap.on || !P.want || !ac || !SOURCES[0]) return;
+    if (tap.on || tap.paused || document.visibilityState === 'hidden' || !P.want || !ac || !SOURCES[0]) return;   // never while backgrounded
     if (window.ETB_STREAMS && ETB_STREAMS.kind !== 'mp3') return;   // HLS / mobile-low: no second MP3 download (saves bandwidth on weak signal)
     if (tap.failAt && performance.now() - tap.failAt < 4000) return;
-    tap.on = true; tap.ab = new AbortController();
+    tap.on = true; tap.ab = new AbortController(); const gen = ++tap.gen;
     if (!tap.an) {
       tap.an = ac.createAnalyser(); tap.an.fftSize = 2048; tap.an.smoothingTimeConstant = 0.25; tap.an._etbTap = 1;
       tap.mute = ac.createGain(); tap.mute.gain.value = 0;
-      tap.an.connect(tap.mute); tap.mute.connect(ac.destination);
+      tap.an.connect(tap.mute); tap.mute.connect(ac.destination);   // gain 0: analysers run, nothing audible leaves
     }
     const signal = tap.ab.signal;
     (async () => {
@@ -327,13 +392,16 @@
           frames.splice(0, 32);
           tap.pending++;
           ac.decodeAudioData(mp3.buffer.slice(0)).then(decoded => {
-            tap.pending--;
-            if (!P.want || !tap.on || !tap.an) return;
+            if (gen === tap.gen) tap.pending--;
+            if (gen !== tap.gen || !P.want || !tap.on || !tap.an || tap.paused) return;
+            if (ac.state !== 'running') return;                       // suspended (iOS background): drop the chunk, never queue it up
             const src = ac.createBufferSource(); src.buffer = decoded; src.connect(tap.an);
             let t0 = Math.max(ac.currentTime + 0.04, tap.nextT || 0);
             if (tap.nextT && tap.nextT < ac.currentTime - 0.15) t0 = ac.currentTime + 0.04;
+            if (t0 < ac.currentTime) return;                          // start time already passed: drop, don't play late/back-to-back
             src.start(t0); tap.nextT = t0 + decoded.duration;
-          }, () => { tap.pending--; });
+            tap.srcs.push(src); src.onended = () => { const i = tap.srcs.indexOf(src); if (i >= 0) tap.srcs.splice(i, 1); try { src.disconnect(); } catch (_) {} };
+          }, () => { if (gen === tap.gen) tap.pending--; });
         }
       }
     })().catch(() => { tap.failAt = performance.now(); }).finally(() => { if (tap.ab && tap.ab.signal === signal) { tap.on = false; tap.ab = null; } });
@@ -504,6 +572,7 @@
   }
   function applyMediaArt() {
     if (!('mediaSession' in navigator && window.MediaMetadata)) return;
+    try { if (!navigator.mediaSession.metadata) navigator.mediaSession.metadata = new MediaMetadata({title: C.station, artist: C.tagline, album: C.station, artwork: playerArtwork()}); } catch (_) {}
     const n = st.np || {};
     navigator.mediaSession.metadata = new MediaMetadata({title: n.title || C.station, artist: n.artist || C.tagline, album: n.album || C.station, artwork: playerArtwork()});
   }
@@ -525,6 +594,7 @@
     document.documentElement.classList.toggle('onair', d.on_air !== false);
     if (PRE) { $('#npShow').textContent = 'COMING SOON'; $('#npLis').textContent = '—'; const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON'; }
   }
+  try { applyMediaArt(); } catch (_) {}   // lock-screen title/art even before the first now-playing update
   const refreshNP = () => get('/api/nowplaying').then(setNP).catch(() => {});
   refreshNP(); setInterval(refreshNP, 15000);
   if (!DEMO && !PRE && 'WebSocket' in window) { try { const ws = new WebSocket(C.api.replace(/^http/, 'ws') + '/ws');
