@@ -1,6 +1,7 @@
-/* Office settings. aiEndpoint stays null until a small proxy on the Oracle VM is set up.
+/* Office settings. aiEndpoint/stateEndpoint point at the office-ai helper on the Jet Life Oracle VM (falls back to scripted if offline).
    The proxy holds the free-LLM key server-side; never put a key in this file. */
 window.OFFICE_CONFIG = {
-  aiEndpoint: null,      // e.g. 'https://stream.lowrideliferadio.com/office-ai/chat' (POST JSON, returns {reply})
+  aiEndpoint: 'https://stream.jetliferadio.com/office-ai/chat',   // POST JSON, returns {reply}; key stays on the server
+  stateEndpoint: 'https://stream.jetliferadio.com/office-ai/state', // GET: overnight timeline + alerts from the 24/7 helper
   aiTimeoutMs: 12000
 };
