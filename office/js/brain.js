@@ -1,5 +1,5 @@
 // Scripted, data-driven crew brain + the hook for a real AI backend later.
-import { STATIONS } from './radio.js?v=3';
+import { STATIONS } from './radio.js?v=4';
 
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const ago = (ms) => { const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? s + 's ago' : Math.round(s / 60) + ' min ago'; };

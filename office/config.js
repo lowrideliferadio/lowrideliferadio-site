@@ -3,5 +3,6 @@
 window.OFFICE_CONFIG = {
   aiEndpoint: 'https://stream.jetliferadio.com/office-ai/chat',   // POST JSON, returns {reply}; key stays on the server
   stateEndpoint: 'https://stream.jetliferadio.com/office-ai/state', // GET: overnight timeline + alerts from the 24/7 helper
-  aiTimeoutMs: 12000
+  aiTimeoutMs: 12000,
+  voiceBase: 'https://stream.jetliferadio.com/office-ai/voice'   // Marty's pre-rendered joke clips: <voiceBase>/<id>.mp3
 };

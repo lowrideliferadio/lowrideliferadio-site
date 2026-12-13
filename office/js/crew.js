@@ -1,6 +1,6 @@
 // The crew: rigged low-poly people (CC0, see CREDITS.md), a small FSM per person, and the walk graph.
 import * as THREE from 'three';
-import { Person, bucketHat, headphones, glasses, headset } from './people.js?v=3';
+import { Person, bucketHat, headphones, glasses, headset } from './people.js?v=4';
 
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);

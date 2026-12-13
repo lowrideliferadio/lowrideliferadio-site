@@ -1,16 +1,16 @@
 
 // Rigged low-poly people (Quaternius CC0 Ultimate Animated Character Pack, merged + recoloured per role).
 import * as THREE from 'three';
-import { GLTFLoader } from '../vendor/GLTFLoader.js?v=3';
-import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js?v=3';
-import * as SkeletonUtils from '../vendor/SkeletonUtils.js?v=3';
+import { GLTFLoader } from '../vendor/GLTFLoader.js?v=4';
+import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js?v=4';
+import * as SkeletonUtils from '../vendor/SkeletonUtils.js?v=4';
 
 export const BASES = ['bm', 'casual', 'womanA', 'womanB', 'hoodie', 'punkA', 'punkB'];
 let libP = null;
 export function loadPeople(bases = BASES, onEach) {
   if (libP) return libP;
   const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const one = (n) => L.loadAsync('models/' + n + '.glb?v=3').then(g => { onEach && onEach(n); return g; });
+  const one = (n) => L.loadAsync('models/' + n + '.glb?v=4').then(g => { onEach && onEach(n); return g; });
   libP = Promise.all([one('anims'), ...bases.map(one)]).then(([an, ...gs]) => {
     const clips = {}; for (const c of an.animations) clips[c.name] = c;
     const lib = { clips, bases: {} };
