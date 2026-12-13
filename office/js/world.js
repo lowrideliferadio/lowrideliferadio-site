@@ -1,7 +1,7 @@
 // The office building and every prop, built procedurally and merged per material.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/BufferGeometryUtils.js?v=2';
-import * as TX from './textures.js?v=2';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js?v=3';
+import * as TX from './textures.js?v=3';
 
 const rand = TX.rand;
 export const H = 2.8;           // wall height
@@ -23,7 +23,15 @@ export function buildMaterials(maxAniso) {
   std('wallExt', { map: TX.wallPaint('#b9a58a').map, roughness: 0.95, ts: 3 });
   std('trim', { color: 0x4a4038, roughness: 0.7 });
   std('ceiling', { map: TX.ceilingTile().map, roughness: 1, ts: 0.6, side: THREE.FrontSide });
-  std('fluoro', { color: 0xffffff, emissive: 0xf4f7ff, emissiveIntensity: 1.2, roughness: 0.4 });
+  std('fluoro', { color: 0xffffff, emissive: 0xfff0d8, emissiveIntensity: 1.2, roughness: 0.4 });
+  const wf = TX.woodFloor(); a(wf.map); std('woodFloor', { map: wf.map, normalMap: wf.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: wf.roughnessMap, roughness: 1, metalness: 0, ts: 1.7 });
+  std('felt', { color: 0x1f6b4a, roughness: 1 });
+  std('feltRed', { color: 0x7a1e26, roughness: 1 });
+  std('brass', { color: 0xc89b4a, metalness: 0.9, roughness: 0.35 });
+  std('warmLamp', { color: 0xfff2d6, emissive: 0xffc77a, emissiveIntensity: 2.2, roughness: 0.4 });
+  std('lampShade', { color: 0x1d3b2c, metalness: 0.4, roughness: 0.45, side: THREE.DoubleSide });
+  const fbr = TX.fabric('#b2483a'); std('fabricRed', { map: fbr.map, normalMap: fbr.normalMap, roughness: 1, ts: 0.5 });
+  std('ivory', { color: 0xf3ead6, roughness: 0.3 });
   std('wood', { map: TX.wood().map, roughness: 0.6, ts: 1.4 });
   std('woodDark', { map: TX.wood('#5b3a24', '#3a2414').map, roughness: 0.55, ts: 1.4 });
   std('lam', { map: TX.laminate().map, roughness: 0.55, ts: 1 });
@@ -211,7 +219,8 @@ export function buildWorld(scene, maxAniso, isMobile) {
   k.box('slab', 28.6, 0.28, 18.6, 0, -0.3, 0); // top 20mm under the carpet top
   // floors
   k.box('carpet', 28, 0.02, 18, 0, -0.02, 0);
-  k.box('lino', 6, 0.02, 6, -11, -0.004, 6); // 16mm step above the carpet
+  k.box('woodFloor', 6, 0.02, 6, -11, -0.004, 6); // 16mm step above the carpet
+  k.box('woodFloor', 8.55, 0.02, 4.1, 3.225, -0.004, 6.95); // lounge planks
   k.box('carpetMgr', 7, 0.02, 6, 10.5, -0.004, -6);
   k.box('carpetBooth', 5.5, 0.02, 4.5, 11.25, -0.004, 6.75);
   // baseboards everywhere along exterior
@@ -445,10 +454,28 @@ export function buildWorld(scene, maxAniso, isMobile) {
   divider(k, -3.5, 6.75, 6.6, 0, 1.1);
   for (let i = 0; i < 3; i++) fileCab(k, -7.3, 5.2 + i * 0.55, Math.PI / 2, 2);
 
-  // ---- lounge: ping pong + couch ----
-  k.push(2.2, 0, 7.0, 0); k.box('green', 2.74, 0.04, 1.52, 0, 0.72, 0); k.box('white', 2.74, 0.005, 0.02, 0, 0.765, 0); k.box('white', 0.02, 0.005, 1.52, 0, 0.765, 0);
-  k.box('white', 0.02, 0.15, 1.6, 0, 0.76, 0); for (const [a, b] of [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]]) k.box('metalDark', 0.05, 0.72, 0.05, a, 0, b); k.shadow(3, 1.8, 0, 0);
-  k.flat('red', 0.15, 0.01, 0.15, 0.6, 0.76, 0.3); k.sph('white', 0.02, -0.3, 0.8, -0.2, 5, 4); k.pop();
+  // ---- lounge: pool table, foosball, bean bag, couch (warm wood + glass) ----
+  k.push(2.0, 0, 7.3, 0);
+  k.box('woodDark', 2.5, 0.16, 1.45, 0, 0.64, 0); k.box('felt', 2.24, 0.02, 1.2, 0, 0.8, 0);
+  for (const s of [-1, 1]) { k.box('woodDark', 2.5, 0.06, 0.12, 0, 0.8, s * 0.665); k.box('woodDark', 0.12, 0.06, 1.45, s * 1.19, 0.8, 0); k.box('felt', 2.1, 0.035, 0.03, 0, 0.82, s * 0.59); k.box('felt', 0.03, 0.035, 1.06, s * 1.105, 0.82, 0); }
+  for (const [a, b] of [[-1.1, -0.55], [1.1, -0.55], [-1.1, 0.55], [1.1, 0.55]]) { k.box('woodDark', 0.16, 0.64, 0.16, a, 0, b); k.box('brass', 0.18, 0.04, 0.18, a, 0.0, b); }
+  for (const [a, b] of [[-1.1, -0.57], [0, -0.6], [1.1, -0.57], [-1.1, 0.57], [0, 0.6], [1.1, 0.57]]) k.cyl('black', 0.05, 0.05, 0.03, a, 0.805, b, 10);
+  { const cols = ['ivory', 'yellow', 'blue', 'red', 'pink', 'red', 'green', 'black', 'yellow', 'blue']; let n = 0; for (let r = 0; r < 4; r++) for (let j = 0; j <= r; j++) { if (n >= cols.length) break; k.sph(cols[n === 0 ? 1 : n], 0.028, 0.45 + r * 0.05, 0.838, (j - r / 2) * 0.058, 8, 6); n++; } k.sph('ivory', 0.028, -0.55, 0.838, 0.05, 8, 6); }
+  k.box('woodDark', 1.45, 0.02, 0.025, -0.15, 0.85, 0.3, 0.12); // cue on the table
+  k.shadow(2.8, 1.7, 0, 0); k.pop();
+  // cue rack on the glass partition
+  k.push(-0.9, 0, 7.6, Math.PI / 2); k.box('woodDark', 0.7, 0.08, 0.08, 0, 0.3, 0); k.box('woodDark', 0.7, 0.08, 0.1, 0, 1.45, 0); for (let i = 0; i < 4; i++) k.box(i % 2 ? 'woodDark' : 'wood', 0.025, 1.45, 0.025, -0.25 + i * 0.16, 0.3, 0.02); k.pop();
+  // foosball
+  k.push(5.6, 0, 5.4, 0);
+  k.box('woodDark', 1.4, 0.26, 0.76, 0, 0.62, 0); k.box('felt', 1.3, 0.01, 0.66, 0, 0.7, 0); k.box('white', 0.01, 0.002, 0.66, 0, 0.711, 0);
+  for (const s of [-1, 1]) { k.box('black', 0.06, 0.12, 0.24, s * 0.68, 0.7, 0); k.box('woodDark', 0.14, 0.62, 0.62, s * 0.6, 0, 0); }
+  for (let i = 0; i < 8; i++) { const x = -0.56 + i * 0.16; k.add('chrome', new THREE.CylinderGeometry(0.008, 0.008, 1.05, 6), x, 0.8, 0, Math.PI / 2); k.add('black', new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8), x, 0.8, i % 2 ? 0.58 : -0.58, Math.PI / 2); const n = [1, 2, 5, 3, 3, 5, 2, 1][i]; for (let j = 0; j < n; j++) { const z = (j - (n - 1) / 2) * (0.6 / Math.max(n, 2)); k.box(i < 4 === (i % 2 === 0) ? 'red' : 'blue', 0.03, 0.12, 0.05, x, 0.72, z); } }
+  k.sph('white', 0.018, 0.1, 0.73, 0.08, 6, 5); k.shadow(1.6, 1.0, 0, 0); k.pop();
+  // bean bag + side lamp
+  k.sph('fabricRed', 0.5, 7.0, 0.27, 6.95, 12, 9, 1.05, 0.58, 1.0); k.sph('fabricRed', 0.3, 7.12, 0.55, 6.95, 10, 7, 0.9, 0.55, 1.1); k.shadow(1.0, 1.0, 7.0, 6.95);
+  k.cyl('brass', 0.12, 0.14, 0.03, 7.25, 0, 8.4, 10); k.cyl('brass', 0.012, 0.012, 1.4, 7.25, 0.03, 8.4, 6); k.cyl('warmLamp', 0.16, 0.2, 0.26, 7.25, 1.38, 8.4, 12);
+  // glass wall between accounting and the lounge
+  glassWall('x', -1.05, 6.9, 9, [], false);
   k.push(6.2, 0, 8.35, Math.PI); k.box('fabricNavy', 2.0, 0.42, 0.8, 0, 0, 0); k.box('fabricNavy', 2.0, 0.5, 0.2, 0, 0.42, -0.3); k.box('fabricNavy', 0.2, 0.25, 0.8, -1, 0.42, 0); k.box('fabricNavy', 0.2, 0.25, 0.8, 1, 0.42, 0); k.box('yellow', 0.38, 0.3, 0.1, -0.6, 0.45, -0.15, -0.3); k.shadow(2.2, 1, 0, 0); k.pop();
   k.box('wood', 1.0, 0.38, 0.55, 6.2, 0, 7.35); k.shadow(1.1, 0.7, 6.2, 7.35); k.flat('paper', 0.25, 0.01, 0.3, 6.0, 0.38, 7.3, 0.3);
   plant(k, 7.2, 5.0, 1.2, true); plant(k, -6.8, 1.8, 0.9);
@@ -510,8 +537,28 @@ export function buildWorld(scene, maxAniso, isMobile) {
   // ---- drop ceiling (faces down: invisible from the dollhouse view, visible when walking) ----
   const kc = new Kit();
   kc.plane('ceiling', 28, 18, 0, H - 0.01, 0, Math.PI / 2);
+  // warm wood ceiling baffles over the lounge and break room
+  for (let x = -0.8; x < 7.4; x += 0.32) kc.box('wood', 0.07, 0.16, 3.9, x, H - 0.18, 6.95);
+  for (let z = 3.2; z < 8.9; z += 0.32) kc.box('wood', 5.8, 0.16, 0.07, -11, H - 0.18, z);
   for (let x = -12; x <= 12; x += 2.4) for (let z = -7.2; z <= 7.2; z += 2.4) kc.plane('fluoro', 0.6, 1.2, x + 0.6, H - 0.02, z, Math.PI / 2);
   out.ceiling = kc.build(root, { cast: false, receive: false });
+  out.anim.fans = [];
+  const fanMat = MAT.woodDark, fanMetal = MAT.brass;
+  for (const [fx, fz] of [[5.0, 8.1], [-11, 4.6], [-11, 7.8]]) {
+    const kf = new Kit(); kf.cyl(fanMetal, 0.012, 0.012, 0.42, 0, H - 0.42, 0, 6); kf.cyl(fanMetal, 0.09, 0.07, 0.12, 0, H - 0.52, 0, 12); kf.cyl('warmLamp', 0.07, 0.05, 0.05, 0, H - 0.57, 0, 10);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; kf.add(fanMat, new THREE.BoxGeometry(0.6, 0.012, 0.13), Math.cos(a) * 0.38, H - 0.46, Math.sin(a) * 0.38, 0.12, -a, 0); }
+    const g = new THREE.Group(); g.position.set(fx, 0, fz); kf.build(g, { cast: false, receive: false }); root.add(g); out.anim.fans.push(g);
+  }
+  // pendant lamps over the pool table + break tables, with warm light pools on the floor
+  const kp = new Kit();
+  for (const [px, pz] of [[1.35, 7.3], [2.65, 7.3], [-11, 6.2]]) { kp.cyl('black', 0.004, 0.004, 1.15, px, H - 1.15, pz, 4); kp.add('lampShade', new THREE.ConeGeometry(0.22, 0.2, 14, 1, true), px, H - 1.2, pz); kp.cyl('warmLamp', 0.06, 0.06, 0.05, px, H - 1.34, pz, 10); }
+  kp.build(root, { cast: false, receive: false });
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64); rg.addColorStop(0, 'rgba(255,190,110,0.55)'); rg.addColorStop(0.5, 'rgba(255,170,90,0.18)'); rg.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    const pm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, toneMapped: false });
+    const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2);
+    const pools = [[2.0, 0.83, 7.3, 2.6, 1.6], [-11, 0.78, 6.2, 2.4, 2.4], [2.0, 0.03, 7.3, 4.2, 3.0], [7.25, 0.03, 8.3, 2.2, 2.2], [-11, 0.03, 6.2, 4.4, 4.4]];
+    out.pools = pools.map(([x, y, z, sx, sz]) => { const m = new THREE.Mesh(pg, pm); m.position.set(x, y, z); m.scale.set(sx, 1, sz); m.renderOrder = 2; root.add(m); return m; });
+    out.poolMat = pm; }
 
   // sun shafts through the back windows (shown in daytime)
   { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128); lg.addColorStop(0, 'rgba(255,240,210,0.9)'); lg.addColorStop(1, 'rgba(255,240,210,0)'); g.fillStyle = lg; g.fillRect(0, 0, 32, 128);

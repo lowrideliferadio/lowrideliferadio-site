@@ -237,3 +237,32 @@ export function boothScreen() {
   };
   return t;
 }
+
+// warm oak plank floor: colour + normal (seams, grain) + roughness, all generated
+export function woodFloor(base = [150, 104, 64]) {
+  const S = 512, [c, g] = cv(S), [hc, hg] = cv(S), [rc, rg] = cv(S);
+  hg.fillStyle = '#808080'; hg.fillRect(0, 0, S, S); rg.fillStyle = '#7a7a7a'; rg.fillRect(0, 0, S, S);
+  const rows = 8, rh = S / rows;
+  for (let r = 0; r < rows; r++) {
+    let x = -R() * S * 0.5;
+    while (x < S) {
+      const len = S * (0.45 + R() * 0.5); const k = 0.78 + R() * 0.36;
+      const col = 'rgb(' + (base[0] * k | 0) + ',' + (base[1] * k | 0) + ',' + (base[2] * k | 0) + ')';
+      for (const ox of [0, -S, S]) {
+        g.fillStyle = col; g.fillRect(x + ox, r * rh, len, rh);
+        // grain
+        for (let i = 0; i < 26; i++) { const y = r * rh + R() * rh, a = 0.05 + R() * 0.12; g.strokeStyle = R() < 0.5 ? 'rgba(60,30,10,' + a + ')' : 'rgba(255,220,170,' + a * 0.6 + ')'; g.lineWidth = 0.6 + R() * 1.4; g.beginPath(); g.moveTo(x + ox, y); for (let s = 0; s <= 8; s++) g.lineTo(x + ox + len * s / 8, y + Math.sin(s * 1.3 + i) * (1 + R() * 2)); g.stroke(); }
+        if (R() < 0.35) { const kx = x + ox + R() * len, ky = r * rh + rh * (0.25 + R() * 0.5); const rgk = g.createRadialGradient(kx, ky, 0, kx, ky, 6 + R() * 6); rgk.addColorStop(0, 'rgba(50,25,8,0.55)'); rgk.addColorStop(1, 'rgba(50,25,8,0)'); g.fillStyle = rgk; g.fillRect(kx - 14, ky - 14, 28, 28); }
+        // seams in height + roughness
+        hg.fillStyle = '#202020'; hg.fillRect(x + ox, r * rh, 2, rh); rg.fillStyle = '#c8c8c8'; rg.fillRect(x + ox, r * rh, 2, rh);
+        rg.fillStyle = 'rgba(' + (90 + R() * 40 | 0) + ',' + (90 + R() * 40 | 0) + ',' + (90 + R() * 40 | 0) + ',0.5)'; rg.fillRect(x + ox + 2, r * rh + 2, len - 2, rh - 2);
+      }
+      x += len;
+    }
+    hg.fillStyle = '#202020'; hg.fillRect(0, r * rh, S, 2); rg.fillStyle = '#c8c8c8'; rg.fillRect(0, r * rh, S, 2);
+    g.fillStyle = 'rgba(30,15,5,0.55)'; g.fillRect(0, r * rh, S, 1.5);
+  }
+  speckle(g, S, S, 2500, ['rgba(40,20,8,0.25)', 'rgba(255,230,190,0.12)'], 1);
+  const map = tex(c); const rough = tex(rc, { srgb: false });
+  return { map, normalMap: normalFromHeight(hc, 3), roughnessMap: rough };
+}

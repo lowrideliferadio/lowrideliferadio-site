@@ -108,3 +108,27 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   #rooms{right:0;bottom:calc(140px + var(--sa-b));padding:2px 8px}
   #panel.open~#rooms{display:none}
 }
+
+/* v3: view toggle, walk-in joystick */
+#viewbar{position:fixed;z-index:5;display:flex;gap:6px;align-items:center;padding:4px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+#viewbar .seg button.on{background:var(--gold)}
+#povBtn{display:none;padding:6px 9px;border-radius:8px;font-size:12px;background:rgba(255,255,255,.08);white-space:nowrap}
+body.walking #povBtn{display:block}
+body.walking #rooms{display:none!important}
+#joy{position:fixed;display:none;width:124px;height:124px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(10,13,20,.5));border:1px solid rgba(255,255,255,.2);z-index:5;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6d27a,#e3b23c 60%,#a87d1c);box-shadow:0 3px 12px rgba(0,0,0,.45);pointer-events:none}
+body.walking.touch #joy{display:block}
+#walkHint{position:fixed;display:none;z-index:4;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12px;color:var(--dim)}
+body.walking:not(.touch) #walkHint{display:block}
+@media (min-aspect-ratio:1/1){
+  #viewbar{top:calc(62px + var(--sa-t));left:calc(8px + var(--sa-l))}
+  #joy{left:calc(22px + var(--sa-l));bottom:calc(22px + var(--sa-b))}
+  #walkHint{left:calc(8px + var(--sa-l));bottom:calc(10px + var(--sa-b))}
+}
+@media (min-aspect-ratio:1/1) and (max-height:520px){ #viewbar{top:calc(54px + var(--sa-t))} }
+@media (max-aspect-ratio:1/1){
+  #viewbar{top:calc(8px + var(--sa-t));right:calc(8px + var(--sa-r));flex-direction:column;align-items:stretch}
+  #viewbar .seg button{padding:6px 8px}
+  #joy{left:calc(20px + var(--sa-l));bottom:calc(152px + var(--sa-b))}
+  #walkHint{left:8px;bottom:calc(140px + var(--sa-b))}
+}
