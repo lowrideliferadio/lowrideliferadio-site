@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>The Office · Lowride Life Radio</title>
+<meta name="description" content="Lowride Paper Co., South Austin branch: a 3D office where the crew keeps Lowride Life Radio and Jet Life Radio on the air.">
+<link rel="icon" href="../favicon.ico">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="office.css?v=1">
+<script type="importmap">{ "imports": { "three": "../js/vendor/three-r171/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<header id="top">
+  <div class="brand"><img src="../assets/now-logo-116.webp" alt="" width="34" height="34"><div><b>LOWRIDE PAPER CO.</b><span id="clock">South Austin</span></div></div>
+  <div id="radio">
+    <div class="seg"><button data-st="llr" class="on">Lowride Life</button><button data-st="jlr">Jet Life</button></div>
+    <button id="play" aria-label="Play or pause the booth">&#9654;</button>
+    <div class="np"><i id="onair"></i><span id="npText">Tuning in…</span></div>
+  </div>
+</header>
+<nav id="rooms"></nav>
+<aside id="panel">
+  <button id="grab" aria-label="Expand panel"><span></span></button>
+  <div class="stats">
+    <div><b id="stWorking">–</b><span>Working</span></div>
+    <div><b id="stAlerts">0</b><span>Alerts</span></div>
+    <div><b id="stListen">–</b><span>Listening</span></div>
+  </div>
+  <div class="tabs"><button data-tab="crew" class="on">Crew</button><button data-tab="timeline">Timeline</button><button data-tab="stations">Stations</button><button data-tab="chat">Chat</button></div>
+  <section id="tab-crew" class="tab on"><div id="crewList"></div></section>
+  <section id="tab-timeline" class="tab"><ul id="tlList"></ul></section>
+  <section id="tab-stations" class="tab"><div id="stationCards"></div></section>
+  <section id="tab-chat" class="tab">
+    <div id="chatWho"><div><b>Nobody yet</b><span>Tap someone in the office</span></div></div>
+    <div id="chatLog"></div>
+    <form id="chatForm" autocomplete="off"><input id="chatInput" placeholder="Ask them something…" maxlength="300" enterkeyhint="send"><button>Send</button></form>
+  </section>
+</aside>
+<div id="loading"><img src="../assets/now-logo-116.webp" alt=""><p>Clocking in…</p></div>
+<noscript>This office needs JavaScript and WebGL.</noscript>
+<script src="config.js?v=1"></script>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
