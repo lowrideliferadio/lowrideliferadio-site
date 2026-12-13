@@ -4,6 +4,7 @@ import { buildWorld } from './world.js?v=2';
 import { Crew, CREW } from './crew.js?v=2';
 import { Radio, STATIONS } from './radio.js?v=2';
 import { JOKES, songComment, statusLine, ask } from './brain.js?v=2';
+import { syncServer } from './server.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -311,6 +312,17 @@ addEventListener('resize', () => { resize(); }); resize();
 snap(params.get('room') && ROOMS[params.get('room')] ? params.get('room') : 'overview', true);
 updateSky(); setInterval(updateSky, 30000); renderCrew(); renderChat(); renderStations(); updateNP();
 log('Office opened. The crew is clocked in.', 'ok'); R.start();
+// 24/7 helper: show what happened while the page was closed, and keep its alerts on the desks
+const pageT0 = Date.now(), srvSeen = new Set(), srvAlerts = {};
+syncServer((s) => {
+  let add = false;
+  for (const e of (s.timeline || [])) { const k = e.ts + e.text; if (srvSeen.has(k)) continue; srvSeen.add(k); if (e.ts * 1000 < pageT0) { timeline.push({ t: new Date(e.ts * 1000), text: e.text, level: e.level, who: null }); add = true; } }
+  if (add) { timeline.sort((a, b) => b.t - a.t); timeline.length = Math.min(timeline.length, 80); renderTimeline(); }
+  const now = {};
+  for (const a of (s.alerts || [])) { if (!crew.byId[a.crew]) continue; now[a.crew] = 1; if (!crew.byId[a.crew].alert) { setAlert(a.crew, a.text); srvAlerts[a.crew] = 1; } }
+  for (const id in srvAlerts) if (!now[id]) { delete srvAlerts[id]; if (crew.byId[id].alert) setAlert(id, null); }
+});
+
 setInterval(() => { renderCrew(); renderStations(); }, 2000);
 let last = performance.now(), fpsN = 0, fpsT = 0; window.__fps = 0;
 renderer.setAnimationLoop(() => {
