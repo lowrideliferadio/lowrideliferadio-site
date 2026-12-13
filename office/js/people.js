@@ -5,7 +5,7 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js?v=3';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js?v=3';
 import * as SkeletonUtils from '../vendor/SkeletonUtils.js?v=3';
 
-export const BASES = ['bm', 'casual', 'womanA', 'womanB', 'worker', 'hoodie', 'punkA', 'punkB'];
+export const BASES = ['bm', 'casual', 'womanA', 'womanB', 'hoodie', 'punkA', 'punkB'];
 let libP = null;
 export function loadPeople(bases = BASES, onEach) {
   if (libP) return libP;
