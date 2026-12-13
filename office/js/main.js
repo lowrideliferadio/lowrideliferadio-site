@@ -1,10 +1,11 @@
 // Lowride Paper Co. — the intelligent office. Scene, camera, day/night, UI glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=2';
-import { Crew, CREW } from './crew.js?v=2';
-import { Radio, STATIONS } from './radio.js?v=2';
-import { JOKES, songComment, statusLine, ask } from './brain.js?v=2';
-import { syncServer } from './server.js?v=2';
+import { buildWorld } from './world.js?v=3';
+import { Crew, CREW } from './crew.js?v=3';
+import { Radio, STATIONS } from './radio.js?v=3';
+import { JOKES, songComment, statusLine, ask } from './brain.js?v=3';
+import { syncServer } from './server.js?v=3';
+import { loadPeople, Person, BASES } from './people.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -15,22 +16,31 @@ const isMobile = isTouch || /iPhone|iPad|Android/i.test(navigator.userAgent);
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 2 : 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.8, 110); // tighter near/far = better depth precision on phones (less z-fighting)
 
 // ---------- lights ----------
-const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x6b5a48, 1.2); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xfff0dc, 0x6b5440, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.2); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 90; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
 scene.add(sun); scene.add(sun.target);
-const ceilingLight = new THREE.DirectionalLight(0xf3f6ff, 0.7); ceilingLight.position.set(0.5, 10, 1.5); scene.add(ceilingLight);
+const ceilingLight = new THREE.DirectionalLight(0xffe7c8, 0.7); ceilingLight.position.set(0.5, 10, 1.5); scene.add(ceilingLight);
 
 const world = buildWorld(scene, renderer.capabilities.getMaxAnisotropy(), isMobile);
-const crew = new Crew(scene, world.seats);
+// warm practical lights: pool table pendants + break room (no shadows, cheap)
+for (const [x, y, z, i] of [[2.0, 1.9, 7.3, 9], [-11, 1.9, 6.2, 8]]) { const l = new THREE.PointLight(0xffb36b, i, 6.5, 1.6); l.position.set(x, y, z); scene.add(l); }
+// rigged crew: load the compressed models first (about 3.5 MB, cached after the first visit)
+let loaded = 0; const total = BASES.length + 1;
+const lib = await loadPeople(BASES, () => { loaded++; const el = document.querySelector('#loading p'); if (el) el.textContent = 'Clocking in… ' + Math.round(loaded / total * 100) + '%'; });
+const crew = new Crew(scene, world.seats, lib);
 crew.list.forEach(p => p.atDesk = true);
-window.__office = { renderer, scene, camera, world, crew };
+// you, when you walk in
+world.anim.fans.forEach(f => f.visible = false);
+const avatar = new Person(lib, { base: 'casual', h: 1.0, col: { LightBrown: 0xe3b23c, LightBlue: 0x26334d, Red_Dark: 0xf2f2f2, White: 0xf2f2f2, Hair: 0x15100c, Skin: 0xc99872, Skin_Darker: 0xa8714c } });
+avatar.outer.visible = false; scene.add(avatar.outer);
+window.__office = { renderer, scene, camera, world, crew, avatar };
 
 // ---------- camera rig: orbit + pinch + room snaps ----------
 const ROOMS = {
@@ -46,7 +56,7 @@ const ROOMS = {
   lounge: { t: [3.8, 0.3, 6.6], r: 8, th: 0.15, ph: 0.92, label: 'Lounge' },
 };
 const cam = { t: new THREE.Vector3(), r: 30, th: -0.3, ph: 0.85 }; const goal = { t: new THREE.Vector3(), r: 30, th: -0.3, ph: 0.85 };
-let snapping = 0, walkMode = false; const walk = { pos: new THREE.Vector3(0, 1.62, 3), yaw: Math.PI, pitch: 0, keys: {} };
+let snapping = 0, walkMode = false; const walk = { pos: new THREE.Vector3(0.5, 0, 3.4), yaw: Math.PI, pitch: -0.12, keys: {}, joy: { x: 0, y: 0 }, pov: 'third', face: Math.PI, moving: 0 };
 function aspectFix(r) { const a = innerWidth / innerHeight; return a < 1 ? r * Math.min(1.6, 1 + (1 - a) * 0.9) : r; }
 function snap(name, instant) {
   let R = ROOMS[name]; if (R.portrait && innerWidth < innerHeight) R = { ...R, ...R.portrait }; goal.t.set(...R.t); goal.r = aspectFix(R.r); goal.th = R.th; goal.ph = R.ph; snapping = 1.6; if (walkMode) setWalk(false);
@@ -57,7 +67,7 @@ const ptrs = new Map(); let gesture = null;
 canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), b: e.button, shift: e.shiftKey }); snapping = 0; if (ptrs.size === 2) gesture = null; });
 canvas.addEventListener('pointermove', (e) => {
   const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-  if (walkMode) { walk.yaw -= dx * 0.004; walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - dy * 0.004)); return; }
+  if (walkMode) { walk.yaw -= dx * 0.005; walk.pitch = Math.max(-0.9, Math.min(0.7, walk.pitch - dy * 0.004)); return; }
   if (ptrs.size === 1) {
     if (p.b === 2 || p.shift) pan(dx, dy); else { goal.th -= dx * 0.0065; goal.ph = Math.max(0.28, Math.min(1.38, goal.ph - dy * 0.005)); }
   } else if (ptrs.size === 2) {
@@ -80,18 +90,42 @@ function pan(dx, dy) {
 addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; walk.keys[e.key.toLowerCase()] = true; if (e.key === 'Escape' && walkMode) setWalk(false); });
 addEventListener('keyup', (e) => { walk.keys[e.key.toLowerCase()] = false; });
 function setWalk(on) {
-  walkMode = on; viewOffset(); $('#walkBtn')?.classList.toggle('on', on);
-  if (on) { walk.pos.set(cam.t.x, 1.62, cam.t.z + 2); walk.yaw = Math.PI; walk.pitch = -0.05; }
-  world.ceiling.forEach(m => m.visible = true);
+  if (walkMode === on) return;
+  walkMode = on; document.body.classList.toggle('walking', on);
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === (on ? 'walk' : 'overview')));
+  if (on) { walk.pos.set(0.5, 0, 3.4); walk.yaw = Math.PI; walk.face = Math.PI; walk.pitch = -0.12; document.querySelectorAll('#rooms button').forEach(b => b.classList.remove('on')); }
+  else { walk.joy.x = walk.joy.y = 0; snap('overview'); }
+  world.ceiling.forEach(m => m.visible = on); world.anim.fans.forEach(f => f.visible = on);
+  viewOffset();
 }
+function setPov(p) { walk.pov = p; $('#povBtn').textContent = p === 'third' ? '3rd person' : '1st person'; }
+document.querySelectorAll('#viewSeg button').forEach(b => b.addEventListener('click', () => setWalk(b.dataset.v === 'walk')));
+$('#povBtn').addEventListener('click', () => setPov(walk.pov === 'third' ? 'first' : 'third'));
+// virtual joystick (touch): left thumb walks, drag anywhere else to look
+{ const joy = $('#joy'), knob = joy.querySelector('i'); let id = null, cx = 0, cy = 0; const Rm = 46;
+  const set = (x, y) => { let dx = x - cx, dy = y - cy; const d = Math.hypot(dx, dy); if (d > Rm) { dx *= Rm / d; dy *= Rm / d; } knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; walk.joy.x = dx / Rm; walk.joy.y = dy / Rm; };
+  joy.addEventListener('pointerdown', (e) => { e.preventDefault(); id = e.pointerId; joy.setPointerCapture(id); const r = joy.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(e.clientX, e.clientY); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(e.clientX, e.clientY); });
+  const end = (e) => { if (e.pointerId !== id) return; id = null; walk.joy.x = walk.joy.y = 0; knob.style.transform = ''; };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end); }
+if (isTouch) document.body.classList.add('touch');
 function updateCamera(dt) {
   if (walkMode) {
-    const sp = (walk.keys.shift ? 4.5 : 2.4) * dt; const f = new THREE.Vector3(Math.sin(walk.yaw), 0, Math.cos(walk.yaw)), r = new THREE.Vector3(-Math.cos(walk.yaw), 0, Math.sin(walk.yaw));
-    if (walk.keys.w || walk.keys.arrowup) walk.pos.addScaledVector(f, sp); if (walk.keys.s || walk.keys.arrowdown) walk.pos.addScaledVector(f, -sp);
-    if (walk.keys.a || walk.keys.arrowleft) walk.pos.addScaledVector(r, -sp); if (walk.keys.d || walk.keys.arrowright) walk.pos.addScaledVector(r, sp);
+    const K = walk.keys; let fw = -walk.joy.y + ((K.w || K.arrowup) ? 1 : 0) - ((K.s || K.arrowdown) ? 1 : 0), st = walk.joy.x + ((K.d || K.arrowright) ? 1 : 0) - ((K.a || K.arrowleft) ? 1 : 0);
+    const mag = Math.min(1, Math.hypot(fw, st)); const run = K.shift || Math.hypot(walk.joy.x, walk.joy.y) > 0.92;
+    const f = new THREE.Vector3(Math.sin(walk.yaw), 0, Math.cos(walk.yaw)), r = new THREE.Vector3(-Math.cos(walk.yaw), 0, Math.sin(walk.yaw));
+    const mv = new THREE.Vector3().addScaledVector(f, fw).addScaledVector(r, st); if (mv.lengthSq() > 1) mv.normalize();
+    walk.pos.addScaledVector(mv, (run ? 3.4 : 1.7) * dt);
     walk.pos.x = Math.max(-13.6, Math.min(13.6, walk.pos.x)); walk.pos.z = Math.max(-8.6, Math.min(8.6, walk.pos.z));
-    if (camera.near !== 0.15) { camera.near = 0.15; camera.updateProjectionMatrix(); }
-    camera.position.copy(walk.pos); camera.lookAt(walk.pos.x + Math.sin(walk.yaw) * Math.cos(walk.pitch), walk.pos.y + Math.sin(walk.pitch), walk.pos.z + Math.cos(walk.yaw) * Math.cos(walk.pitch));
+    walk.moving += ((mag > 0.08 ? 1 : 0) - walk.moving) * Math.min(1, dt * 8);
+    if (mag > 0.08) { const want = Math.atan2(mv.x, mv.z); let d = want - walk.face; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.face += d * Math.min(1, dt * 10); }
+    const third = walk.pov === 'third'; avatar.outer.visible = third;
+    avatar.outer.position.copy(walk.pos); avatar.outer.rotation.y = walk.face;
+    avatar.play(mag > 0.08 ? (run ? 'Run' : 'Walk') : 'Idle', 0.2, mag > 0.08 ? (run ? 0.9 : 1.0) : 1); avatar.update(dt, {});
+    if (camera.near !== 0.12) { camera.near = 0.12; camera.updateProjectionMatrix(); }
+    const dir = new THREE.Vector3(Math.sin(walk.yaw) * Math.cos(walk.pitch), Math.sin(walk.pitch), Math.cos(walk.yaw) * Math.cos(walk.pitch));
+    if (third) { const head = new THREE.Vector3(walk.pos.x, 1.45, walk.pos.z); camera.position.copy(head).addScaledVector(dir, -2.5); camera.position.y += 0.35; camera.position.y = Math.max(0.4, Math.min(2.6, camera.position.y)); camera.lookAt(head.addScaledVector(dir, 1.2)); }
+    else { const eye = new THREE.Vector3(walk.pos.x, 1.62, walk.pos.z); camera.position.copy(eye); camera.lookAt(eye.add(dir)); }
     return;
   }
   if (camera.near !== 0.8) { camera.near = 0.8; camera.updateProjectionMatrix(); }
@@ -165,7 +199,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 function updateLabels() {
   const W = innerWidth, Hh = innerHeight, now = performance.now(); const far = !walkMode && cam.r > 20;
   for (const p of crew.list) {
-    v3.set(p.pos.x, (p.state === 'sit' ? 1.62 : 2.02) * p.def.look.h, p.pos.z); v3.project(camera);
+    v3.set(p.pos.x, (p.state === 'sit' ? 1.55 : 1.98) * (p.def.look.h || 1), p.pos.z); v3.project(camera);
     const vis = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1; const x = (v3.x * 0.5 + 0.5) * W, y = (-v3.y * 0.5 + 0.5) * Hh;
     const tag = p.tagEl; tag.style.display = vis ? '' : 'none';
     if (vis) { tag.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%)'; tag.className = 'tag ' + p.status.toLowerCase() + (far ? ' far' : '') + (p === selected ? ' sel' : ''); tag.lastChild.textContent = p.status; }
@@ -265,14 +299,14 @@ function renderStations() {
 function updateNP() {
   const S = R.station, s = R.st[R.sel];
   $('#npText').textContent = s.title ? (s.artist ? s.artist + ' — ' : '') + s.title : 'Tuning in…';
-  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.st === R.sel));
+  document.querySelectorAll('#radio .seg button').forEach(b => b.classList.toggle('on', b.dataset.st === R.sel));
   $('#radio').style.setProperty('--c', S.color); $('#onair').classList.toggle('live', R.playing);
   world.boothScreenTex.draw({ name: S.name, color: S.color, title: s.title, artist: s.artist, listeners: s.listeners, onAir: R.playing || s.onAir });
 }
-document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => R.select(b.dataset.st)));
+document.querySelectorAll('#radio .seg button').forEach(b => b.addEventListener('click', () => R.select(b.dataset.st)));
 $('#play').addEventListener('click', () => R.toggle());
 const nav = $('#rooms'); for (const [k, r] of Object.entries(ROOMS)) { const b = document.createElement('button'); b.textContent = r.label; b.dataset.room = k; b.addEventListener('click', () => snap(k)); nav.appendChild(b); }
-if (!isTouch) { const b = document.createElement('button'); b.id = 'walkBtn'; b.textContent = 'Walk (WASD)'; b.addEventListener('click', () => setWalk(!walkMode)); nav.appendChild(b); }
+
 
 // ---------- tap to pick ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -310,6 +344,7 @@ function viewOffset() {
 }
 addEventListener('resize', () => { resize(); }); resize();
 snap(params.get('room') && ROOMS[params.get('room')] ? params.get('room') : 'overview', true);
+if (params.get('view') === 'walk') { setWalk(true); if (params.get('pov') === 'first') setPov('first'); if (params.has('wx')) { walk.pos.set(+params.get('wx'), 0, +params.get('wz')); walk.yaw = walk.face = +(params.get('wy') || Math.PI); } }
 updateSky(); setInterval(updateSky, 30000); renderCrew(); renderChat(); renderStations(); updateNP();
 log('Office opened. The crew is clocked in.', 'ok'); R.start();
 // 24/7 helper: show what happened while the page was closed, and keep its alerts on the desks
@@ -330,6 +365,7 @@ renderer.setAnimationLoop(() => {
   fpsN++; fpsT += dt; if (fpsT > 1) { window.__fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
   const music = R.playing;
   crew.update(dt, t, music, camera.position); ambient(dt); updateCamera(dt);
+  for (const f of world.anim.fans) f.rotation.y += dt * 2.4;
   // booth toys
   const live = R.playing; const oa = live ? 1.6 + Math.sin(t * 3) * 0.25 : 0.12; world.onAir.emissiveIntensity = oa; world.onAirLamp.material.emissiveIntensity = oa;
   world.anim.meters.forEach((m, i) => { m.scale.y = live ? 0.35 + Math.abs(Math.sin(t * (7 + i * 1.7)) * Math.sin(t * 2.3 + i)) * 0.65 : 0.05; });

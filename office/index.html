@@ -9,7 +9,7 @@
 <meta name="description" content="Lowride Paper Co., South Austin branch: a 3D office where the crew keeps Lowride Life Radio and Jet Life Radio on the air.">
 <link rel="icon" href="../favicon.ico">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="office.css?v=2">
+<link rel="stylesheet" href="office.css?v=3">
 <script type="importmap">{ "imports": { "three": "../js/vendor/three-r171/three.module.min.js" } }</script>
 </head>
 <body>
@@ -23,7 +23,10 @@
     <div class="np"><i id="onair"></i><span id="npText">Tuning in…</span></div>
   </div>
 </header>
+<div id="viewbar"><div class="seg" id="viewSeg"><button data-v="overview" class="on">Overview</button><button data-v="walk">Walk in</button></div><button id="povBtn">3rd person</button></div>
 <nav id="rooms"></nav>
+<div id="joy" aria-label="Walk"><i></i></div>
+<div id="walkHint">WASD or arrows to walk · Shift to run · drag to look</div>
 <aside id="panel">
   <button id="grab" aria-label="Expand panel"><span></span></button>
   <div class="stats">
@@ -43,7 +46,7 @@
 </aside>
 <div id="loading"><img src="../assets/now-logo-116.webp" alt=""><p>Clocking in…</p></div>
 <noscript>This office needs JavaScript and WebGL.</noscript>
-<script src="config.js?v=2"></script>
-<script type="module" src="js/main.js?v=2"></script>
+<script src="config.js?v=3"></script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>
