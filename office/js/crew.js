@@ -1,6 +1,6 @@
 // The crew: procedural low-poly characters, poses, and a small FSM per person.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js?v=2';
 
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
