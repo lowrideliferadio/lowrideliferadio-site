@@ -1,9 +1,9 @@
 // Lowride Paper Co. — the intelligent office. Scene, camera, day/night, UI glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js';
-import { Crew, CREW } from './crew.js';
-import { Radio, STATIONS } from './radio.js';
-import { JOKES, songComment, statusLine, ask } from './brain.js';
+import { buildWorld } from './world.js?v=2';
+import { Crew, CREW } from './crew.js?v=2';
+import { Radio, STATIONS } from './radio.js?v=2';
+import { JOKES, songComment, statusLine, ask } from './brain.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -17,7 +17,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 2 : 2))
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.8, 110); // tighter near/far = better depth precision on phones (less z-fighting)
 
 // ---------- lights ----------
 const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x6b5a48, 1.2); scene.add(hemi);
@@ -89,9 +89,11 @@ function updateCamera(dt) {
     if (walk.keys.w || walk.keys.arrowup) walk.pos.addScaledVector(f, sp); if (walk.keys.s || walk.keys.arrowdown) walk.pos.addScaledVector(f, -sp);
     if (walk.keys.a || walk.keys.arrowleft) walk.pos.addScaledVector(r, -sp); if (walk.keys.d || walk.keys.arrowright) walk.pos.addScaledVector(r, sp);
     walk.pos.x = Math.max(-13.6, Math.min(13.6, walk.pos.x)); walk.pos.z = Math.max(-8.6, Math.min(8.6, walk.pos.z));
+    if (camera.near !== 0.15) { camera.near = 0.15; camera.updateProjectionMatrix(); }
     camera.position.copy(walk.pos); camera.lookAt(walk.pos.x + Math.sin(walk.yaw) * Math.cos(walk.pitch), walk.pos.y + Math.sin(walk.pitch), walk.pos.z + Math.cos(walk.yaw) * Math.cos(walk.pitch));
     return;
   }
+  if (camera.near !== 0.8) { camera.near = 0.8; camera.updateProjectionMatrix(); }
   const rate = snapping > 0 ? 4.2 : 14; const k = 1 - Math.exp(-dt * rate); snapping -= dt;
   cam.t.lerp(goal.t, k); cam.r += (goal.r - cam.r) * k; cam.ph += (goal.ph - cam.ph) * k;
   let dth = goal.th - cam.th; cam.th += dth * k;
