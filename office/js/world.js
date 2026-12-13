@@ -1,7 +1,7 @@
 // The office building and every prop, built procedurally and merged per material.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/BufferGeometryUtils.js?v=3';
-import * as TX from './textures.js?v=3';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js?v=4';
+import * as TX from './textures.js?v=4';
 
 const rand = TX.rand;
 export const H = 2.8;           // wall height

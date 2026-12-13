@@ -1,11 +1,12 @@
 // Lowride Paper Co. — the intelligent office. Scene, camera, day/night, UI glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=3';
-import { Crew, CREW } from './crew.js?v=3';
-import { Radio, STATIONS } from './radio.js?v=3';
-import { JOKES, songComment, statusLine, ask } from './brain.js?v=3';
-import { syncServer } from './server.js?v=3';
-import { loadPeople, Person, BASES } from './people.js?v=3';
+import { buildWorld } from './world.js?v=4';
+import { Crew, CREW } from './crew.js?v=4';
+import { Radio, STATIONS } from './radio.js?v=4';
+import { JOKES, songComment, statusLine, ask } from './brain.js?v=4';
+import { syncServer } from './server.js?v=4';
+import { loadPeople, Person, BASES } from './people.js?v=4';
+import { MartyVoice } from './voice.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -189,9 +190,13 @@ crew.list.forEach(p => {
   const el = document.createElement('div'); el.className = 'tag'; el.innerHTML = '<i></i><b>' + short(p) + '</b><span></span>'; labels.appendChild(el); p.tagEl = el;
   el.addEventListener('click', () => select(p, true));
 });
+let voice = null; // Marty's voice, created once the booth radio exists
 function say(p, text, ms = 6500, kind = '') {
   if (!p.bubbleEl) { const b = document.createElement('div'); b.className = 'bubble'; labels.appendChild(b); p.bubbleEl = b; }
-  p.bubbleEl.className = 'bubble show ' + kind; p.bubbleEl.innerHTML = '<b>' + short(p) + '</b>' + esc(text); p.bubbleUntil = performance.now() + Math.max(ms, 2500 + text.length * 55);
+  p.bubbleEl.className = 'bubble show ' + kind; p.bubbleEl.innerHTML = '<b>' + short(p) + '</b>' + esc(text);
+  let hold = Math.max(ms, 2500 + text.length * 55); p.voiceMs = 0;
+  if (p.def.id === 'marty' && kind !== 'alert' && voice) { const clip = voice.speak(text); if (clip) { p.voiceMs = clip; hold = Math.max(hold, clip + 700); } } // keep the bubble up for the whole clip
+  p.bubbleUntil = performance.now() + hold;
   // max three bubbles at once
   const on = crew.list.filter(o => o.bubbleUntil > performance.now()).sort((a, b) => a.bubbleUntil - b.bubbleUntil); while (on.length > 3) on.shift().bubbleUntil = 0;
 }
@@ -249,6 +254,14 @@ const R = new Radio({
     updateNP();
   },
 });
+
+// Marty's spoken jokes (pre-rendered clips served by office-ai). Gestures last as long as the clip.
+voice = new MartyVoice({ base: (window.OFFICE_CONFIG || {}).voiceBase, radio: R });
+window.__office.voice = voice;
+{ const g0 = crew.gesture.bind(crew); crew.gesture = (p, g, dur = 2.4) => g0(p, g, p.def.id === 'marty' && p.voiceMs ? Math.max(dur, p.voiceMs / 1000) : dur); }
+const martyBtn = document.createElement('button'); martyBtn.id = 'martyVoice'; martyBtn.type = 'button';
+const paintMarty = () => { martyBtn.textContent = voice.muted ? 'Marty: muted' : 'Marty: voice'; martyBtn.classList.toggle('off', voice.muted); martyBtn.setAttribute('aria-pressed', String(!voice.muted)); };
+martyBtn.addEventListener('click', () => { voice.setMuted(!voice.muted); paintMarty(); }); paintMarty(); $('#viewbar').appendChild(martyBtn);
 
 // ---------- UI ----------
 let selected = null;
