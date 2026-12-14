@@ -1,12 +1,13 @@
 // Lowride Paper Co. — the intelligent office. Scene, camera, day/night, UI glue.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=4';
-import { Crew, CREW } from './crew.js?v=4';
-import { Radio, STATIONS } from './radio.js?v=4';
-import { JOKES, songComment, statusLine, ask } from './brain.js?v=4';
-import { syncServer } from './server.js?v=4';
-import { loadPeople, Person, BASES } from './people.js?v=4';
-import { MartyVoice } from './voice.js?v=4';
+import { buildWorld } from './world.js?v=5';
+import { Crew, CREW } from './crew.js?v=5';
+import { Radio, STATIONS } from './radio.js?v=5';
+import { JOKES, songComment, statusLine, ask } from './brain.js?v=5';
+import { syncServer } from './server.js?v=5';
+import { loadPeople, Person, BASES } from './people.js?v=5';
+import { MartyVoice } from './voice.js?v=5';
+import { BoothConsole } from './booth.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -88,7 +89,7 @@ function pan(dx, dy) {
   const k = cam.r * 0.0016; const fw = new THREE.Vector3(Math.sin(cam.th), 0, Math.cos(cam.th)), rt = new THREE.Vector3(Math.cos(cam.th), 0, -Math.sin(cam.th));
   goal.t.addScaledVector(rt, -dx * k).addScaledVector(fw, -dy * k); goal.t.x = Math.max(-16, Math.min(16, goal.t.x)); goal.t.z = Math.max(-11, Math.min(12, goal.t.z));
 }
-addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; walk.keys[e.key.toLowerCase()] = true; if (e.key === 'Escape' && walkMode) setWalk(false); });
+addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || booth.isOpen) return; if (e.key.toLowerCase() === 'e' && nearBooth()) { booth.open(); return; } walk.keys[e.key.toLowerCase()] = true; if (e.key === 'Escape' && walkMode) setWalk(false); });
 addEventListener('keyup', (e) => { walk.keys[e.key.toLowerCase()] = false; });
 function setWalk(on) {
   if (walkMode === on) return;
@@ -210,6 +211,8 @@ function updateLabels() {
     if (vis) { tag.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%)'; tag.className = 'tag ' + p.status.toLowerCase() + (far ? ' far' : '') + (p === selected ? ' sel' : ''); tag.lastChild.textContent = p.status; }
     if (p.bubbleEl) { const on = p.bubbleUntil > now && vis; p.bubbleEl.classList.toggle('show', on); if (on) p.bubbleEl.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (y - 22).toFixed(1) + 'px) translate(-50%,-100%)'; }
   }
+  { v3.set(13.2, 1.6, 6.8); v3.project(camera); const vis = !booth.isOpen && v3.z < 1 && Math.abs(v3.x) < 2.2 && Math.abs(v3.y) < 2.2; boothTag.style.display = vis ? '' : 'none';
+    if (vis) { const bw = boothTag.offsetWidth || 96, bx = Math.max(bw / 2 + 8, Math.min(W - bw / 2 - 8, (v3.x * 0.5 + 0.5) * W)), by = Math.max(150, Math.min(Hh - 150, (-v3.y * 0.5 + 0.5) * Hh)); boothTag.style.transform = 'translate(' + bx.toFixed(1) + 'px,' + by.toFixed(1) + 'px) translate(-50%,-100%)'; const near = nearBooth(); boothTag.className = 'tag booth' + (far ? ' far' : '') + (near ? ' near' : ''); const t = near && !isTouch ? 'OPEN DJ BOOTH \u00b7 E' : 'DJ BOOTH'; if (boothTag.lastChild.textContent !== t) boothTag.lastChild.textContent = t; } }
 }
 
 // ---------- timeline + alerts ----------
@@ -257,6 +260,13 @@ const R = new Radio({
 
 // Marty's spoken jokes (pre-rendered clips served by office-ai). Gestures last as long as the clip.
 voice = new MartyVoice({ base: (window.OFFICE_CONFIG || {}).voiceBase, radio: R });
+
+// ---------- DJ booth console: drives the live station through the studio API (login required) ----------
+const booth = new BoothConsole({ radio: R, onLog: (t) => log(t, 'info', 'dj'),
+  onOpen: () => { for (const k in walk.keys) walk.keys[k] = false; walk.joy.x = walk.joy.y = 0; say(crew.byId.dj, "Board's all yours.", 3000); } });
+const boothTag = document.createElement('button'); boothTag.type = 'button'; boothTag.className = 'tag booth'; boothTag.setAttribute('aria-label', 'Open the DJ booth console');
+boothTag.innerHTML = '<i></i><b>DJ BOOTH</b>'; labels.appendChild(boothTag); boothTag.addEventListener('click', () => booth.open());
+const nearBooth = () => walkMode && Math.hypot(walk.pos.x - 12.7, walk.pos.z - 6.8) < 2.6;
 window.__office.voice = voice;
 { const g0 = crew.gesture.bind(crew); crew.gesture = (p, g, dur = 2.4) => g0(p, g, p.def.id === 'marty' && p.voiceMs ? Math.max(dur, p.voiceMs / 1000) : dur); }
 const martyBtn = document.createElement('button'); martyBtn.id = 'martyVoice'; martyBtn.type = 'button';
@@ -331,6 +341,7 @@ function tap(x, y) {
     let best = 40; for (const q of crew.list) { v3.set(q.pos.x, 1.3, q.pos.z).project(camera); const d = Math.hypot((v3.x * 0.5 + 0.5) * innerWidth - x, (-v3.y * 0.5 + 0.5) * innerHeight - y); if (d < best && v3.z < 1) { best = d; p = q; } }
   }
   if (p) select(p, false);
+  else { const pt = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.8), pt) && pt.x > 12.6 && pt.x < 14.1 && pt.z > 5.4 && pt.z < 8.2) booth.open(); }
 }
 
 // ---------- ambient life ----------
@@ -360,6 +371,7 @@ snap(params.get('room') && ROOMS[params.get('room')] ? params.get('room') : 'ove
 if (params.get('view') === 'walk') { setWalk(true); if (params.get('pov') === 'first') setPov('first'); if (params.has('wx')) { walk.pos.set(+params.get('wx'), 0, +params.get('wz')); walk.yaw = walk.face = +(params.get('wy') || Math.PI); } }
 updateSky(); setInterval(updateSky, 30000); renderCrew(); renderChat(); renderStations(); updateNP();
 log('Office opened. The crew is clocked in.', 'ok'); R.start();
+if (params.get('booth') || location.hash === '#booth') setTimeout(() => booth.open(), 700);
 // 24/7 helper: show what happened while the page was closed, and keep its alerts on the desks
 const pageT0 = Date.now(), srvSeen = new Set(), srvAlerts = {};
 syncServer((s) => {
