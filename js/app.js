@@ -706,8 +706,19 @@
   function renderSocials(list) { $('#socialLinks').innerHTML = list.filter(s => !String(s.label || '').startsWith('_')).map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
   renderSocials(C.socials);
 
+  // Until etb-api keeps a real `ticker` key, the studio publishes the ticker inside a hidden socials entry
+  // labelled _ticker (url .../#llrticker=<base64url JSON>), which the current server already stores and serves.
+  function readTickSocial(list) {
+    try {
+      const e = (list || []).find(s => s && s.label === '_ticker' && s.url); if (!e) return null;
+      const m = String(e.url).match(/[#?&]llrticker=([A-Za-z0-9_-]+)/); if (!m) return null;
+      let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+      const v = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), ch => ch.charCodeAt(0))));
+      return v && typeof v === 'object' ? v : null;
+    } catch (_) { return null; }
+  }
   function readTickLocal() { try { const v = JSON.parse(localStorage.getItem('llr.ticker') || 'null'); return v && typeof v === 'object' ? v : null; } catch (_) { return null; } }
-  addEventListener('storage', e => { if (e.key === 'llr.ticker' && window.ETB_TICKER && !(SITE && SITE.ticker)) ETB_TICKER.apply(readTickLocal() || undefined); });
+  addEventListener('storage', e => { if (e.key === 'llr.ticker' && window.ETB_TICKER && !(SITE && (SITE.ticker || readTickSocial(SITE.socials)))) ETB_TICKER.apply(readTickLocal() || undefined); });
 
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
   const HERO_DEF = 'assets/brand/llr-full.webp';
@@ -805,7 +816,7 @@
     LASTBG = c.background; ETB_BG.apply($('#bgl'), c.background, PV_DEVICE);
     if (c.presets) { const next = c.presets.filter(p => p && p.target !== 'requests' && p.target !== 'djs').map(p => [p.label, p.target === 'live' ? 'live' : p.target]); window.ETB_PRESETS.splice(0, window.ETB_PRESETS.length, ...next); }
     if (c.socials) renderSocials(c.socials); renderPgrid();
-    if (window.ETB_TICKER) ETB_TICKER.apply(c.ticker || readTickLocal() || undefined);
+    if (window.ETB_TICKER) ETB_TICKER.apply(c.ticker || readTickSocial(c.socials) || readTickLocal() || undefined);
     ENABLED = enableDecks(c.decks && c.decks.enabled);
     $$('.dots button').forEach((b, k) => b.hidden = !ENABLED.includes(DECKS[k].id));
     VCFG = c.video || VCFG; $('.vdin').hidden = VCFG.enabled === false;
