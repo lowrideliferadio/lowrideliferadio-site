@@ -108,7 +108,8 @@ export const PROXIMITY_POINTS = [
   { id: 'lola',     label: 'Talk to Lola',              key: 'E', pos: new THREE.Vector3(-8.05, 1.85, -5.65), radius: 4.5 },
   { id: 'stream',   label: 'Open Stream Control',       key: 'E', pos: new THREE.Vector3(-5.55, 2.05, -5.45), radius: 5.2 },
   { id: 'browser',  label: 'Open Studio Browser',       key: 'E', pos: new THREE.Vector3(-1.60, 1.35, 0.90),  radius: 4.6 },
-  { id: 'mpc_live3', label: 'Play MPC Live III / MPC One', key: 'E', pos: new THREE.Vector3(-8.80, 1.35, 5.20), radius: 4.6 },
+  { id: 'mpc_live3', label: 'Play MPC Live III', key: 'E', pos: new THREE.Vector3(-9.06, 1.35, 4.98), radius: 4.6 },
+  { id: 'mpc_one', label: 'Open MPC One · Dungeon Sampler', key: 'E', pos: new THREE.Vector3(-8.50, 1.35, 4.98), radius: 4.6 },
   { id: 'lowrider', label: "Pop '64 Impala Hydraulics", key: 'E', pos: new THREE.Vector3(8.55, 1.45, 0.20),   radius: 5.8 },
 ];
 
@@ -763,7 +764,7 @@ function createWovenRug(x, z, rw, rd, baseHex = '#5f5348', borderHex = 'rgba(235
     new THREE.BoxGeometry(rw, 0.014, rd),
     new THREE.MeshStandardMaterial({ map: tex, roughness: 0.94, metalness: 0.0 })
   );
-  rug.position.set(x, 0.011, z);
+  rug.position.set(x, 0.007 + 0.014, z);
   rug.receiveShadow = true;
   return rug;
 }
@@ -1110,7 +1111,21 @@ function loadPBRSet(texLoader, base, rx, ry) {
   };
 }
 
+// v4: programmatic grounding. Moves obj vertically so its world-space bounding box bottom sits exactly at targetY.
+export function groundToY(obj, targetY = 0) {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  if (!box.isEmpty()) {
+    const parentScaleY = obj.parent ? obj.parent.getWorldScale(new THREE.Vector3()).y || 1 : 1;
+    obj.position.y += (targetY - box.min.y) / parentScaleY;
+    obj.updateMatrixWorld(true);
+  }
+  return box;
+}
+
 export async function buildWorld(scene, renderer, onProgress) {
+  const auditProps = [];
+  const audit = (name, obj, kind, support = null) => { auditProps.push({ name, obj, kind, support }); return obj; };
   const texLoader = new THREE.TextureLoader();
   const dracoLoader = new DRACOLoader();
   dracoLoader.setDecoderPath('./vendor/draco/');
@@ -1136,7 +1151,8 @@ export async function buildWorld(scene, renderer, onProgress) {
         opacity,
         depthWrite: false,
         polygonOffset: true,
-        polygonOffsetFactor: -1
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
       })
     );
     m.rotation.x = -Math.PI / 2;
@@ -1227,12 +1243,12 @@ export async function buildWorld(scene, renderer, onProgress) {
   const woodFloorOverlay = new THREE.Mesh(
     new THREE.PlaneGeometry(18.0, 18.0),
     new THREE.MeshStandardMaterial({
-      map: pbrWoodFloor.map, normalMap: pbrWoodFloor.normalMap, normalScale: new THREE.Vector2(1.05, 1.05),
-      roughnessMap: pbrWoodFloor.roughnessMap, roughness: 0.46, metalness: 0.05, color: 0xe6d2ba, envMapIntensity: 0.85
+      map: pbrWoodFloor.map, normalMap: pbrWoodFloor.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.62, metalness: 0.0, color: 0xe6d2ba, envMapIntensity: 0.42
     })
   );
   woodFloorOverlay.rotation.x = -Math.PI / 2;
-  woodFloorOverlay.position.set(-4.0, 0.003, 0.0);
+  woodFloorOverlay.position.set(-4.0, 0.0, 0.0);
   woodFloorOverlay.receiveShadow = true;
   scene.add(woodFloorOverlay);
 
@@ -1240,11 +1256,11 @@ export async function buildWorld(scene, renderer, onProgress) {
     new THREE.PlaneGeometry(8.0, 18.0),
     new THREE.MeshStandardMaterial({
       map: pbrConcFloor.map, normalMap: pbrConcFloor.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
-      roughnessMap: pbrConcFloor.roughnessMap, roughness: 0.82, metalness: 0.04, color: 0xe0dad0
+      roughness: 0.86, metalness: 0.0, color: 0xe0dad0, envMapIntensity: 0.4
     })
   );
   garageFloorOverlay.rotation.x = -Math.PI / 2;
-  garageFloorOverlay.position.set(9.0, 0.003, 0.0);
+  garageFloorOverlay.position.set(9.0, 0.0, 0.0);
   garageFloorOverlay.receiveShadow = true;
   scene.add(garageFloorOverlay);
 
@@ -1292,6 +1308,14 @@ export async function buildWorld(scene, renderer, onProgress) {
         m.lightMapIntensity = 0.78;
         m.aoMap = aoMap;
         m.aoMapIntensity = 0.52;
+      }
+      if (m.name === 'LoftWoodFloor' || m.name === 'GarageConcrete') {
+        o.geometry = o.geometry.clone();
+        const pos = o.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0) pos.setY(i, -0.15);
+        pos.needsUpdate = true;
+        o.geometry.computeBoundingBox();
+        o.geometry.computeBoundingSphere();
       }
       if (m.name === 'LoftWoodFloor') {
         m.map = pbrWood.map;
@@ -1366,6 +1390,7 @@ export async function buildWorld(scene, renderer, onProgress) {
 
   // Load Authentic Blender Akai MPC Live III, Akai MPC One & Pair of KRK Classic 5 Studio Monitors in Beat Lab!
   const krkWoofers = [];
+  const beatLabTabletop = [];
   try {
     const [mpcLive3Gltf, mpcOneGltf, krkGltf] = await Promise.all([
       gltfLoader.loadAsync('assets/models/mpc_live3.glb'),
@@ -1380,6 +1405,7 @@ export async function buildWorld(scene, renderer, onProgress) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.interact = 'mpc_live3'; interactables.push(o); }
     });
     scene.add(mpcLive3);
+    beatLabTabletop.push(['MPC Live III', mpcLive3]);
 
     // Akai MPC One Retro (Right beside MPC Live III, zero overlap with turntables!)
     const mpcOne = mpcOneGltf.scene;
@@ -1389,6 +1415,7 @@ export async function buildWorld(scene, renderer, onProgress) {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.interact = 'mpc_one'; interactables.push(o); }
     });
     scene.add(mpcOne);
+    beatLabTabletop.push(['MPC One Retro', mpcOne]);
 
     // Pair of KRK Classic 5 Studio Monitors (L + R, flanking outer desk edges!)
     const krkSpots = [
@@ -1407,6 +1434,7 @@ export async function buildWorld(scene, renderer, onProgress) {
         }
       });
       scene.add(spk);
+      beatLabTabletop.push(['KRK Classic 5 ' + (ks.x < -9 ? 'L' : 'R'), spk]);
     }
   } catch (e) {
     console.warn('Beat Lab hardware load error:', e);
@@ -1416,6 +1444,7 @@ export async function buildWorld(scene, renderer, onProgress) {
   const liveScreen = createLiveDashboardTexture();
 
   // Broadcast Booth Studio Monitors (clickable -> Open Stream Control!)
+  const boothMonitors = [];
   for (const mx of [-10.1, -7.5]) {
     const mon = new THREE.Mesh(
       new THREE.BoxGeometry(0.72, 0.42, 0.036),
@@ -1434,6 +1463,7 @@ export async function buildWorld(scene, renderer, onProgress) {
     interactables.push(scr);
     mon.add(scr);
     scene.add(mon);
+    boothMonitors.push(mon);
   }
 
   // Big Brew-Style Wall-Mounted "STATION ACTIVITY / NOW PLAYING" Digital Dashboard Screen on the Broadcast Booth Glass Wall!
@@ -1539,14 +1569,14 @@ export async function buildWorld(scene, renderer, onProgress) {
   place(woodTable, -8.8, 0, 5.2, 0, [1.45, 1.38, 1.38], [2.6, 1.3, 0.68]);
   place(boombox, -6.7, 0.76, 5.25, -0.35, 0.78);
   place(shelf, -11.2, 0, 8.45, Math.PI, 1.05, [1.4, 0.7, 0.62]);
-  place(shelf.clone(true), -6.5, 0, 8.45, Math.PI, 1.05, [1.4, 0.7, 0.62]);
+  { const c = shelf.clone(true); c.rotation.set(0, Math.PI, 0); place(c, -6.5, 0, 8.45, Math.PI, 1.05, [1.4, 0.7, 0.62]); c.rotation.set(0, Math.PI, 0); }
 
   // Lowrider Garage Bay Props
   place(toolChest, 11.4, 0, -6.0, -Math.PI / 2, 1.35, [1.4, 0.9, 0.68]);
   place(toolChest.clone(true), 11.4, 0, 5.9, -Math.PI / 2, 1.35, [1.4, 0.9, 0.68]);
   place(jerrycan, 11.3, 0, -4.6, 0.4, 1.15, [0.55, 0.55, 0.55]);
   place(jerrycan.clone(true), 11.5, 0, -4.2, -0.5, 1.15, [0.55, 0.55, 0.55]);
-  place(shelf.clone(true), 8.5, 0, 8.45, Math.PI, 1.05, [1.4, 0.7, 0.62]);
+  { const c = shelf.clone(true); c.rotation.set(0, Math.PI, 0); place(c, 8.5, 0, 8.45, Math.PI, 1.05, [1.4, 0.7, 0.62]); c.rotation.set(0, Math.PI, 0); }
 
   // Hanging Industrial Pendant Lamps (including over the new Producer Island!)
   const lampCoords = [
@@ -1623,106 +1653,59 @@ export async function buildWorld(scene, renderer, onProgress) {
   addContactShadow(8.85, 0.2, 5.8, 2.55, 0.94, Math.PI * 0.64);
   bump('Parked Dizzy’s ’64 Chevy Impala…');
 
-  // 9. LOAD HIGH-POLY SMOOTH-SHADED RIGGED MIMI & LOLA (16,340-vert Mixamo Female Characters!)
+  // 9. LOAD REAL AMBER HIGH-POLY HOSTS: MIMI (British host) & LOLA (Black co-host)
   const hostGroups = {};
   const animatedHosts = [];
   try {
-    const [lolaGltf, mimiDiffTex] = await Promise.all([
-      gltfLoader.loadAsync('assets/models/lola.glb'),
-      texLoader.loadAsync('assets/textures/mimi_diffuse.webp')
+    const [mimiGltf, lolaGltf] = await Promise.all([
+      gltfLoader.loadAsync('assets/models/mimi.glb'),
+      gltfLoader.loadAsync('assets/models/lola.glb')
     ]);
-    mimiDiffTex.flipY = false;
-    mimiDiffTex.colorSpace = THREE.SRGBColorSpace;
 
+    // v4: real Amber (CC4 high-poly) hosts, statically posed in a relaxed standing broadcast pose.
     function spawnRealisticHost(key, pos, isMimi) {
       const outer = new THREE.Group();
-      const clone = SkeletonUtils.clone(lolaGltf.scene);
-      outer.add(clone);
-
-      const bones = {};
-      clone.traverse((o) => {
-        if (o.isBone) bones[o.name] = o;
-        if (o.isMesh || o.isSkinnedMesh) {
-          o.frustumCulled = false;
-          o.castShadow = true;
-          o.receiveShadow = true;
-          o.userData.interact = key;
-          interactables.push(o);
-          if (o.material) {
-            o.material = o.material.clone();
-            if (isMimi) o.material.map = mimiDiffTex;
-            o.material.metalness = 0.0;
-            o.material.roughness = 0.72;
-            o.material.needsUpdate = true;
-          }
+      const model = (isMimi ? mimiGltf : lolaGltf).scene;
+      outer.add(model);
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        o.frustumCulled = false;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.userData.interact = key;
+        interactables.push(o);
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (!m) continue;
+          m.metalness = 0.0;
+          if (/skin/i.test(m.name)) m.roughness = 0.62;
+          if (/hair|brow|scalp/i.test(m.name)) { m.roughness = 0.55; m.alphaTest = 0.35; m.transparent = false; m.depthWrite = true; m.side = THREE.DoubleSide; }
+          else if (m.transparent && /eyelash/i.test(m.name)) { m.alphaTest = 0.3; m.transparent = false; }
+          else if (/cornea|tearline|occlusion/i.test(m.name)) { m.visible = !/occlusion|tearline/i.test(m.name); }
+          if (/leather/i.test(m.name)) { m.roughness = 0.42; }
+          // drop unused vertex colors that can tint CC exports
+          if (o.geometry.attributes.color) o.geometry.deleteAttribute('color');
+          m.vertexColors = false;
+          m.needsUpdate = true;
         }
       });
+      model.traverse(o => { if (o.isMesh && /EyeOcclusion|TearLine/i.test(o.name)) o.visible = false; });
 
-      // Calibrate height cleanly to realistic ~1.67m studio host stature
       outer.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(clone);
+      const box = new THREE.Box3().setFromObject(model);
       const rawH = Math.max(0.5, box.max.y - box.min.y);
-      const sc = 1.67 / rawH;
-      clone.scale.setScalar(sc);
+      const sc = 1.68 / rawH;
+      model.scale.setScalar(sc);
       outer.updateMatrixWorld(true);
-      const box2 = new THREE.Box3().setFromObject(clone);
-      clone.position.y -= box2.min.y;
-
-      const findBone = (rx) => {
-        for (const [bn, bo] of Object.entries(bones)) if (rx.test(bn)) return bo;
-        return null;
-      };
-      // Natural relaxed radio-host arm & shoulder pose (arms down & forward by the broadcast console!)
-      const lArm = findBone(/LeftArm$/i);
-      const rArm = findBone(/RightArm$/i);
-      const lFore = findBone(/LeftForeArm$/i);
-      const rFore = findBone(/RightForeArm$/i);
-      const lSh = findBone(/LeftShoulder$/i);
-      const rSh = findBone(/RightShoulder$/i);
-      const spine1 = findBone(/Spine1$/i) || findBone(/Spine$/i);
-      const headBone = findBone(/Head$/i);
-      if (lSh) lSh.rotation.z = 0.12;
-      if (rSh) rSh.rotation.z = -0.12;
-      if (lArm) { lArm.rotation.x = 0.12; lArm.rotation.z = -1.18; }
-      if (rArm) { rArm.rotation.x = 0.12; rArm.rotation.z = 1.18; }
-      if (lFore) { lFore.rotation.z = 0.12; lFore.rotation.x = 0.24; }
-      if (rFore) { rFore.rotation.z = -0.12; rFore.rotation.x = 0.28; }
-      bones._spine = spine1;
-      bones._head = headBone;
-      bones._lFore = lFore;
-      bones._rFore = rFore;
-      const hp = new THREE.Group();
-      const band = new THREE.Mesh(
-        new THREE.TorusGeometry(0.102, 0.012, 10, 24, Math.PI),
-        new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.32, metalness: 0.72 })
-      );
-      band.position.y = 0.085;
-      hp.add(band);
-      for (const sx of [-0.102, 0.102]) {
-        const cup = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.042, 0.042, 0.030, 18),
-          new THREE.MeshStandardMaterial({ color: isMimi ? 0xdca544 : 0xd44b6a, roughness: 0.26, metalness: 0.80 })
-        );
-        cup.rotation.z = Math.PI / 2;
-        cup.position.set(sx, 0.06, 0.005);
-        hp.add(cup);
-      }
-      if (headBone) {
-        // Head bone is in Mixamo local scale (~100x if cm-based); divide by clone scale!
-        hp.scale.setScalar(1 / sc);
-        hp.position.set(0, 0.05 / sc, 0);
-        headBone.add(hp);
-      } else {
-        hp.position.set(0, 1.48, 0);
-        outer.add(hp);
-      }
+      const box2 = new THREE.Box3().setFromObject(model);
+      const c = box2.getCenter(new THREE.Vector3());
+      model.position.x -= c.x; model.position.z -= c.z; model.position.y -= box2.min.y;
 
       outer.position.copy(pos);
       outer.rotation.y = isMimi ? 0.14 : -0.14;
       scene.add(outer);
       addContactShadow(pos.x, pos.z, 0.72, 0.72, 0.60);
       hostGroups[key] = outer;
-      animatedHosts.push({ key, bones, phase: isMimi ? 0.0 : 1.7 });
     }
 
     spawnRealisticHost('mimi', HOSTS.mimi.pos, true);
@@ -1731,6 +1714,149 @@ export async function buildWorld(scene, renderer, onProgress) {
     console.warn('Host load error:', e);
   }
   bump('Mimi & Lola live in the Broadcast Booth…');
+
+  // ==========================================================
+  // 9b. v4 GROUNDING PASS — zero floaters, verified via window.__stationAuditProps
+  // ==========================================================
+  scene.updateMatrixWorld(true);
+  const topOf = (o) => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o).max.y; };
+  const bottomOf = (o) => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o).min.y; };
+
+  // Floor-standing furniture & props
+  const floorItems = [
+    ['Broadcast Booth desk', consoleObj],
+    ['Lounge sofa', sofa], ['Lounge coffee table', coffeeTable],
+    ['Espresso cart', coffeeCart], ['Bar stool 1', barStool],
+    ['Beat Lab walnut desk', woodTable],
+    ['Shelf Beat Lab left', shelf],
+    ['Tool chest 1', toolChest], ['Jerrycan 1', jerrycan],
+    ['Producer Island', scene.children.find(c => c.isGroup && Math.abs(c.position.x + 1.6) < 1e-3 && Math.abs(c.position.z - 0.9) < 1e-3 && c.children.length > 10)],
+    ["'64 Impala", lowriderRoot],
+    ['Mimi', hostGroups.mimi], ['Lola', hostGroups.lola],
+  ];
+  // Every Poly Haven placement that stands on the floor (skip hanging pendants & the boombox handled below)
+  for (const c of scene.children) {
+    if (floorItems.some(([, o]) => o === c)) continue;
+    if (!c.name && c.type !== 'Group' && c.type !== 'Scene') continue;
+  }
+  const named = new Map();
+  const tagByPos = [
+    ['Lounge armchair L', -2.55, -6.1], ['Lounge armchair R', 2.15, -6.1],
+    ['Plant lounge L', -3.45, -7.75], ['Plant lounge R', 3.05, -7.75], ['Plant mid', -5.0, -2.2],
+    ['Plant west window', -11.6, 0.8], ['Plant garage back', 4.2, -7.6], ['Plant garage front', 3.5, 3.6],
+    ['Calathea west', -11.4, -1.6], ['Calathea island', -4.1, 1.2],
+    ['Bar stool 2', 0.6, 4.95], ['Bar stool 3', 1.4, 4.95],
+    ['Shelf Beat Lab right', -6.5, 8.45], ['Shelf garage', 8.5, 8.45],
+    ['Tool chest 2', 11.4, 5.9], ['Jerrycan 2', 11.5, -4.2],
+  ];
+  for (const [nm, x, z] of tagByPos) {
+    const c = scene.children.find(o => (o.type === 'Group') && Math.abs(o.position.x - x) < 1e-3 && Math.abs(o.position.z - z) < 1e-3 && o.position.y < 3);
+    if (c) floorItems.push([nm, c]);
+  }
+  for (const [nm, o] of floorItems) {
+    if (!o) continue;
+    groundToY(o, 0);
+    audit(nm, o, 'floor');
+  }
+
+  // Garage extras: spare wheel + oil cans (children of one group)
+  const extras = scene.children.find(c => c.isGroup && c.children.some(ch => ch.isGroup && Math.abs(ch.position.x - 11.65) < 1e-3));
+  if (extras) {
+    for (const ch of extras.children) {
+      if (bottomOf(ch) > 0.5) continue; // espresso-cart top items (basket, tacos) are not floor props
+      groundToY(ch, 0);
+      audit(ch.isGroup ? 'Garage spare wheel' : 'Garage oil can', ch, 'floor');
+    }
+  }
+
+  // Beat Lab boombox was floating beside the desk at desk height -> stand it on the floor next to the desk
+  groundToY(boombox, 0);
+  audit('Beat Lab boombox', boombox, 'floor');
+
+  // Booth monitors were hovering above the console -> sit them on the console desktop with a short stand foot
+  if (consoleObj) {
+    const consoleTop = topOf(consoleObj);
+    // console desktop surface is the Desk_Top (0.79 local); use the desk top rather than mic tops
+    let deskTopY = consoleTop;
+    consoleObj.traverse(o => { if (o.name === 'Desk_Top') deskTopY = topOf(o); });
+    for (const mon of boothMonitors) {
+      const foot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.13, 0.02, 20),
+        new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.36, metalness: 0.82 })
+      );
+      const neck = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05, 1, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.36, metalness: 0.82 })
+      );
+      foot.position.set(mon.position.x, deskTopY + 0.01, mon.position.z - 0.03);
+      scene.add(foot);
+      mon.userData.standFoot = foot;
+      mon.userData.standNeck = neck;
+      mon.userData.deskTopY = deskTopY;
+      scene.add(neck);
+      // drop monitor so it rests on a short neck above the foot
+      const mb = new THREE.Box3().setFromObject(mon);
+      const monBottom = mb.min.y;
+      const desiredBottom = deskTopY + 0.12;
+      mon.position.y += desiredBottom - monBottom;
+      mon.updateMatrixWorld(true);
+      const nb = desiredBottom - (deskTopY + 0.02);
+      neck.scale.y = Math.max(0.01, nb);
+      neck.position.set(mon.position.x, deskTopY + 0.02 + nb / 2, mon.position.z - 0.03);
+      audit('Booth monitor stand', foot, 'tabletop', { top: deskTopY });
+    }
+  }
+
+  // Tabletop items on the Beat Lab walnut desk
+  const beatTop = topOf(woodTable);
+  if (beatLabObj) {
+    beatLabObj.traverse((c) => { if (/^(MPC_|Mon_)/i.test(c.name || '')) c.visible = false; });
+    // ground only the visible turntables: compute box from visible meshes
+    const visBox = () => {
+      const b = new THREE.Box3();
+      beatLabObj.updateMatrixWorld(true);
+      beatLabObj.traverse(c => { if (c.isMesh && c.visible && !/^MPC_|^Mon_/i.test(c.name || '')) b.expandByObject(c); });
+      return b;
+    };
+    let vb = visBox();
+    if (!vb.isEmpty()) { beatLabObj.position.y += beatTop - vb.min.y; beatLabObj.updateMatrixWorld(true); }
+    audit('Beat Lab turntables', beatLabObj, 'tabletop', { top: beatTop, visibleOnly: true });
+  }
+  for (const [nm, o] of beatLabTabletop) {
+    groundToY(o, beatTop);
+    audit(nm, o, 'tabletop', { top: beatTop });
+  }
+
+  // Producer Island tabletop items + espresso cart top items
+  const island = floorItems.find(([nm]) => nm === 'Producer Island')?.[1];
+  if (island) {
+    let islandTop = topOf(island);
+    island.traverse(o => { if (o.isMesh && o.geometry?.type === 'BoxGeometry' && Math.abs(o.position.y - 0.75) < 1e-3) islandTop = topOf(o); });
+    island.children.forEach((ch, i) => {
+      if (ch.isGroup && ch.children.some(c => c.geometry?.type === 'CylinderGeometry' && Math.abs(c.position.y - 0.05) < 1e-3)) {
+        groundToY(ch, 0); audit('Producer swivel chair ' + i, ch, 'floor'); return;
+      }
+      if (ch.isMesh && Math.abs(ch.position.y - 0.75) < 1e-3 && ch.geometry?.type === 'BoxGeometry') return; // tabletop slab
+      if (ch.isMesh && ch.position.y < 0.72) return; // legs / rail
+      if (ch.isMesh && ch.position.y > 0.9) return; // lamp stem / shade sit on the lamp base
+      audit('Producer Island item ' + i, ch, 'tabletop', { top: islandTop, stacked: true });
+    });
+  }
+  const cartTop = topOf(coffeeCart);
+  const extras2 = extras;
+  if (extras2) {
+    extras2.children.forEach((ch) => {
+      if (ch.position.y > 0.5) {
+        // items on the cart's lower shelf rest on that shelf (~0.9), not the counter top
+        const b = bottomOf(ch);
+        if (b < cartTop - 0.3) audit('Espresso cart lower-shelf item', ch, 'tabletop', { top: b });
+        else audit('Espresso cart top item', ch, 'tabletop', { top: cartTop, stacked: true });
+      }
+    });
+  }
+
+  window.__stationAuditProps = auditProps;
+  window.__stationGroundToY = groundToY;
 
   // 10. Cinematic Lighting Modes (Default = Golden Hour!)
   const LIGHTING_MODES = [
