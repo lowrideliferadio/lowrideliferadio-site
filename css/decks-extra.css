@@ -1,0 +1,105 @@
+/* Photoreal skins for Pioneer ET-C10PS, Carrozzeria ET-990 stack, Alpine ET-7570R, FX-M88.
+   Illumination color on the Pioneer is driven by .illum-amber / .illum-blue on #deck. */
+.skin-pio{--pio:#ffb238;--pio-hot:#ffd27a;--pio-dim:#3a1f00;--pio-lcd:#0a0602;--pio-ink:#ffc35a}
+.skin-pio.illum-blue{--pio:#4fd2ff;--pio-hot:#c4f3ff;--pio-dim:#043044;--pio-lcd:#02080c;--pio-ink:#8fecff}
+
+/* ===== Pioneer single-DIN ===== */
+.pio{background:
+  repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 3px,#00000014 3px 4px),
+  linear-gradient(180deg,#3a3d44 0,#26282e 8%,#1a1c20 40%,#141518 78%,#1e2025 100%);
+  box-shadow:inset 0 1px 0 #ffffff38,inset 0 -3px 6px #000c,inset 0 0 0 1px #ffffff0d,inset 0 0 50px #0009;border-radius:16px}
+.pio .lip.top{background:linear-gradient(90deg,transparent,#ffffff50,transparent)}
+.pio-mark{position:absolute;display:flex;align-items:center;gap:7px;color:var(--gold);filter:drop-shadow(0 0 4px #c9a24a66)}
+.pio-mark b{font:900 15px/1 Orbitron,sans-serif;letter-spacing:.1em;background:linear-gradient(#f3e0a8,#c9a24a 55%,#8a6a22);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pio-mark img{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 1px #0008}
+.pio-k{border-radius:8px;color:var(--pio);background-image:var(--grain),linear-gradient(#2c2e34,#16181c 50%,#0e0f12);background-blend-mode:soft-light,normal;
+  box-shadow:inset 0 1px 0 #ffffff30,inset 0 -2px 3px #000,0 0 0 1.5px var(--pio),0 0 10px color-mix(in srgb,var(--pio) 55%,transparent),0 2px 3px #000;text-shadow:0 0 6px var(--pio)}
+.pio-k em{font:800 11px/1 Orbitron,sans-serif;letter-spacing:.08em;color:var(--pio)}
+.pio-k.rnd{border-radius:50%}
+.pio-k.pill{border-radius:20px}
+.pio-split{position:absolute}
+.pio-slot{position:absolute;border-radius:6px;background:linear-gradient(#0a0a0c,#1a1b1f 40%,#0e0f12);
+  box-shadow:inset 0 3px 8px #000,0 1px 0 #ffffff20,0 0 0 1px #000;display:flex;align-items:center;gap:10px;padding:0 14px}
+.pio-slot .usb{width:36px;height:14px;border-radius:2px;background:linear-gradient(#d8dce2,#8b9098);box-shadow:inset 0 1px 0 #fff,0 0 0 1px #000}
+.pio-slot .jack{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#444,#0a0a0a 60%);box-shadow:inset 0 2px 3px #000,0 0 0 1px #000}
+.pio-knob{position:absolute}
+.pio-knob .ring{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle,transparent 58%,#111 59%,var(--pio) 63%,var(--pio-hot) 65.5%,var(--pio) 68%,#111 71%,#0b0b0c 73%);
+  box-shadow:0 0 18px color-mix(in srgb,var(--pio) 50%,transparent),0 0 0 1px #000,inset 0 1px 1px #fff2}
+.pio-knob .cap{position:absolute;inset:16px;border-radius:50%;
+  background:repeating-conic-gradient(#2a2c31 0 5deg,#121315 5deg 10deg),radial-gradient(circle at 40% 30%,#3a3c42,#141518 70%);
+  box-shadow:0 0 0 3px #0a0a0b,0 6px 10px #000c,inset 0 2px 3px #ffffff30,inset 0 -4px 6px #000c;pointer-events:none}
+.pio-knob .cap::after{content:"";position:absolute;left:50%;top:8px;width:3px;height:14px;margin-left:-1.5px;border-radius:2px;background:var(--pio);box-shadow:0 0 6px var(--pio)}
+.pio-hit{background:transparent!important;box-shadow:none!important;border-radius:50%}
+.pio-pre{border-radius:8px;color:var(--pio);
+  background-image:var(--grain),linear-gradient(#2a2c32,#16181c 55%,#101114);background-blend-mode:soft-light,normal;
+  box-shadow:inset 0 1px 0 #ffffff2c,inset 0 -2px 2px #000,0 0 0 1.5px var(--pio),0 0 8px color-mix(in srgb,var(--pio) 40%,transparent),0 2px 3px #000}
+.pio-pre em{font:900 16px/1 Orbitron,sans-serif;color:var(--pio);text-shadow:0 0 6px var(--pio)}
+.pio-pre small{color:var(--pio-hot);opacity:.85;font-size:8px}
+.pio .win{border-radius:4px;box-shadow:0 0 0 2px #000,0 0 0 3px #3a3c42,0 0 0 5px #000,inset 0 4px 12px #000}
+.pio .win canvas{background:var(--pio-lcd)}
+.pio-rule{position:absolute;height:2px;background:var(--pio);box-shadow:0 0 6px var(--pio);opacity:.85}
+
+/* ===== Carrozzeria DEH-990 + EQ-990 ===== */
+.deh,.deheq{background:
+  repeating-linear-gradient(90deg,#ffffff07 0 1px,transparent 1px 2px,#00000020 2px 3px),
+  linear-gradient(180deg,#2a2c30 0,#16171a 8%,#0c0d10 50%,#090a0c 90%,#141518 100%);
+  box-shadow:inset 0 1px 0 #ffffff30,inset 0 -2px 5px #000d,inset 0 0 0 1px #ffffff0a,inset 0 0 40px #000a;border-radius:8px}
+.skin-deh .face::before{content:"";position:absolute;left:6px;right:6px;top:278px;height:14px;border-radius:2px;background:linear-gradient(#000,#1a1a1d 40%,#000);z-index:0}
+.gkey{border-radius:3px;color:#c8ffd0;background-image:var(--grain),linear-gradient(#1c1e22,#0e0f12 60%,#080809);background-blend-mode:soft-light,normal;
+  box-shadow:inset 0 1px 0 #ffffff28,inset 0 -2px 2px #000,0 0 0 1px #000,0 2px 3px #000c;text-shadow:0 0 6px #5dff7a}
+.gkey em{font:800 10px/1 Orbitron,sans-serif;letter-spacing:.06em;color:#9cffb0;text-shadow:0 0 6px #3dff7a}
+.gkey.on, .gkey[aria-pressed=true]{box-shadow:inset 0 1px 0 #ffffff30,0 0 10px #3dff7a80,0 0 0 1px #3dff7a}
+.gkey.num em{font:900 13px Orbitron,sans-serif;color:#7dff9a}
+.gkey.lit{background-image:var(--grain),linear-gradient(#1a3a22,#0b1c10);color:#c8ffd0}
+.gvol{border-radius:4px;background-image:var(--grain),linear-gradient(#2a2c30,#121315);color:#d8dee8}
+.gvol em{font:900 16px/1 Orbitron,sans-serif;color:#e8eef5}
+.deh .win{border-radius:4px;box-shadow:0 0 0 2px #000,0 0 0 3px #2a2c30,0 0 0 6px #000,0 0 16px #1dff6a33,inset 0 3px 10px #000}
+.deh-cas{position:absolute;height:22px;border-radius:3px;background:linear-gradient(#000,#1a1b1e 55%,#0a0a0c);box-shadow:inset 0 3px 5px #000,0 1px 0 #ffffff20}
+.deh-cas::after{content:"";position:absolute;right:8px;top:6px;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffb3b3,#c00 60%,#400);box-shadow:0 0 6px #ff2a2a}
+.deheq .win{border-radius:3px;box-shadow:0 0 0 2px #000,0 0 0 3px #333,inset 0 3px 10px #000,0 0 20px #0008}
+
+/* ===== Alpine TDA-7570R ===== */
+.alp{background:
+  linear-gradient(90deg,#0a0a0c 0 18px,transparent 18px calc(100% - 18px),#0a0a0c 100%),
+  repeating-linear-gradient(90deg,#ffffff06 0 1px,transparent 1px 3px),
+  linear-gradient(180deg,#2e3036 0,#16171b 7%,#0b0c0e 45%,#070708 85%,#141518 100%);
+  box-shadow:inset 0 1px 0 #ffffff30,inset 0 -3px 6px #000d,inset 0 0 0 1px #ffffff0d,inset 0 0 60px #000a;border-radius:22px}
+.alp-end{position:absolute;top:10px;bottom:10px;width:18px;border-radius:8px;background:linear-gradient(#2a2c30,#0c0d0f);box-shadow:inset 0 1px 0 #fff2,0 0 0 1px #000}
+.alp-end.l{left:6px}.alp-end.r{right:6px}
+.alp-src{border-radius:12px;color:#dff6ff;background:radial-gradient(90% 80% at 50% 30%,#8cc8ff,#1e6adf 48%,#0a2a8a 88%);
+  box-shadow:0 0 20px #2f7dffb0,0 0 40px #2f7dff40,inset 0 2px 3px #ffffff90,inset 0 -6px 12px #001a66,0 0 0 2px #000;text-shadow:0 0 8px #fff}
+.alp-src em{font:800 11px Orbitron,sans-serif;color:#fff}
+.alp-grn{border-radius:10px;color:#03270f;background:radial-gradient(90% 80% at 50% 30%,#c4ffd0,#3ae36d 48%,#0c7a2c 88%);
+  box-shadow:0 0 16px #3dff7a90,inset 0 2px 3px #ffffffa0,inset 0 -5px 10px #04501a,0 0 0 2px #000}
+.alp-grn em{font:800 11px Orbitron,sans-serif;color:#03270f;text-shadow:0 1px 0 #ffffff80}
+.alp-fk{border-radius:6px 6px 10px 10px;color:#c8ffd0;background-image:var(--grain),linear-gradient(#222 0,#111 60%,#0a0a0c);
+  box-shadow:inset 0 1px 0 #ffffff30,0 0 0 1px #000,0 2px 3px #000;text-shadow:0 0 7px #3dff7a}
+.alp-fk em{font:900 13px/1 Orbitron,sans-serif;color:#7dff9a;text-shadow:0 0 8px #3dff7a}
+.alp-fk small{color:#b8ffc8;font-size:8px}
+.alp-mink{border-radius:5px;background-image:var(--grain),linear-gradient(#2a2c30,#141518);color:#d0d6e0;
+  box-shadow:inset 0 1px 0 #ffffff30,0 0 0 1px #000,0 2px 3px #000}
+.alp-mink em{font:800 9px Orbitron,sans-serif;letter-spacing:.08em}
+.alp .win{border-radius:6px;box-shadow:0 0 0 2px #000,0 0 0 4px #1a1c20,0 0 0 6px #000,inset 0 4px 14px #000,0 0 24px #1a6aff33}
+.alp-gold{position:absolute;font:900 18px/1 Orbitron,sans-serif;letter-spacing:.16em;
+  background:linear-gradient(#f3e0a8,#c9a24a 55%,#8a6a22);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 4px #c9a24a55)}
+.alp-sub{position:absolute;font:700 9px/1 Orbitron,sans-serif;letter-spacing:.18em;color:#cfd5de;text-shadow:0 1px 0 #000}
+
+/* ===== FX-M88 double-DIN ===== */
+.fxm{background:
+  repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 3px,#00000012 3px 4px),
+  linear-gradient(180deg,#4a5160 0,#323844 6%,#262b35 40%,#1c2028 80%,#262b35 100%);
+  box-shadow:inset 0 1px 0 #ffffff40,inset 0 -3px 6px #000c,inset 0 0 0 1px #ffffff12,inset 0 0 50px #0008;border-radius:10px}
+.fxk{border-radius:8px;color:#d8e0ea;background-image:var(--grain),linear-gradient(#3a4050,#222632 50%,#181b22);
+  background-blend-mode:soft-light,normal;box-shadow:inset 0 1px 0 #ffffff35,inset 0 -2px 3px #0009,0 0 0 1px #0a0c10,0 2px 4px #000c}
+.fxk em{font:800 9px/1 Orbitron,sans-serif;letter-spacing:.06em;color:#e6edf6}
+.fxk.plus em{font-size:14px}
+.fxm .win{border-radius:8px;box-shadow:0 0 0 3px #11141a,0 0 0 7px #2a3040,0 0 0 8px #111,inset 0 4px 16px #000,0 8px 16px #0008}
+.fx-soft{border-radius:5px;background-image:var(--grain),linear-gradient(#2a3040,#161a22);color:#9ad4ff;
+  box-shadow:inset 0 1px 0 #ffffff30,0 0 0 1px #000,0 2px 3px #000;text-shadow:0 0 6px #3aa0ff}
+.fx-soft em{font:800 10px Orbitron,sans-serif;color:#9ad4ff}
+.fx-slot{position:absolute;height:16px;border-radius:8px;background:linear-gradient(#000,#16181d 55%,#0a0a0c);box-shadow:inset 0 3px 5px #000,0 1px 0 #ffffff28}
+.fx-led{position:absolute;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#b8ffc4,#1ecf4a 50%,#063);box-shadow:0 0 8px #3dff7a}
+.fx-mark{position:absolute;display:flex;align-items:center;gap:6px}
+.fx-mark b{font:900 13px/1 Orbitron,sans-serif;letter-spacing:.12em;color:#e8eef6;text-shadow:0 1px 0 #000}
+.fx-mark small{display:block;font:700 7px Orbitron,sans-serif;letter-spacing:.16em;color:#9aa6b8}

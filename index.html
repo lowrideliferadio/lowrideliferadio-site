@@ -17,7 +17,9 @@
 <link rel="preload" href="assets/Orbitron.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/Rajdhani-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="assets/bg/flake-tile.webp">
-<link rel="stylesheet" href="css/site.css?v=20261130-art2">
+<link rel="stylesheet" href="css/site.css?v=20261218-jlr1">
+<link rel="stylesheet" href="css/deck-selector.css?v=20261218-jlr1">
+<link rel="stylesheet" href="css/decks-extra.css?v=20261218-jlr1">
 </head>
 <body>
 <a class="skip" href="#main" data-copy="skip">Skip to content</a>
@@ -31,16 +33,37 @@
 <main id="main">
 <section class="hero" aria-label="Player">
   <div class="bgl" id="bgl" aria-hidden="true"><div class="bgl-media"></div><div class="bgl-fx"></div><div class="bgl-dim"></div></div>
-  <h1 class="llr-hero"><img src="assets/brand/llr-full.webp" alt="Lowride Life Radio" width="803" height="374" fetchpriority="high" decoding="async"></h1>
+  <div class="llr-herowrap jlr-herowrap" data-place="top">
+    <div id="jlrTicker" class="jlr-ticker" data-place="top">
+      <div class="jlr-ticker-sr vis-h" aria-live="polite"></div>
+      <div class="jlr-ticker-view" aria-hidden="true"><div class="jlr-ticker-track"></div></div>
+    </div>
+    <h1 class="llr-hero"><img src="assets/brand/llr-full.webp" alt="Lowride Life Radio" width="803" height="374" fetchpriority="high" decoding="async"></h1>
+  </div>
   <div class="rig">
     <p id="heroText" class="hero-text" hidden></p>
     <div class="din"><div id="deck" class="deck" role="group" aria-label="Car stereo player"></div></div>
-    <div class="din vdin"><div id="vdeck" class="deck vdeck" role="group" aria-label="Video deck"></div></div>
-    <div class="switcher">
-      <button id="prevDeck" class="arrow" aria-label="Previous deck">‹</button>
-      <div><div class="dots" role="group" aria-label="Choose a deck"></div><div id="deckName" class="deck-name"></div></div>
-      <button id="nextDeck" class="arrow" aria-label="Next deck">›</button>
+    <div class="switcher hu" role="group" aria-label="Deck selector">
+      <div class="hu-sleeve"><i class="hu-ear l"><i class="hu-hex"></i></i><i class="hu-ear r"><i class="hu-hex"></i></i>
+      <div class="hu-plate">
+        <i class="hu-screw tl"></i><i class="hu-screw tr"></i><i class="hu-screw bl"></i><i class="hu-screw br"></i>
+        <button type="button" class="hu-knob" id="huKnob" aria-label="Browse decks">
+          <i class="hu-ring"></i><i class="hu-cap"><i class="hu-tick"></i></i>
+        </button>
+        <div class="hu-side l"><button id="prevDeck" class="arrow hu-k hu-seek" aria-label="Previous deck"><b>&#9664;&#9664;</b></button></div>
+        <div class="hu-lcd">
+          <div class="hu-ind" aria-hidden="true"><span class="on">DECK</span><span class="on">ST</span><span>LOUD</span><span class="on">AUTO</span></div>
+          <div class="hu-dm"><div id="deckName" class="deck-name"></div></div>
+          <div class="hu-seg" aria-hidden="true"><i class="ghost">8/8</i><b id="huIdx">1/8</b></div>
+          <div class="hu-spec" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <i class="hu-glass"></i>
+        </div>
+        <div class="hu-side r"><button id="nextDeck" class="arrow hu-k hu-seek" aria-label="Next deck"><b>&#9654;&#9654;</b></button></div>
+        <div class="hu-badge" aria-hidden="true"><b>LOWRIDE LIFE</b><span>LL-990DS</span><small id="huDeckCount">DECK SELECTOR</small></div>
+        <div class="dots hu-presets" hidden></div>
+      </div></div>
     </div>
+    <div class="din vdin"><div id="vdeck" class="deck vdeck" role="group" aria-label="Video deck"></div></div>
     <div class="np">
       <div class="art" id="npArt" aria-hidden="true"><img class="art-show" src="assets/now-logo-116.png?v=20261129-art5" srcset="assets/now-logo-116.png?v=20261129-art5 116w, assets/now-logo-428.png?v=20261129-art5 428w" sizes="58px" width="58" height="58" alt=""></div>
       <div class="meta"><small id="npShow">AUTO DJ</small><b id="npTitle">Lowride Life Radio</b><span id="npArtist">Underground hip hop · live 24/7</span></div>
@@ -82,9 +105,12 @@
 <section id="socials" class="sec"><h2><span class="tag">F5</span><span data-copy="heading_follow">Follow</span></h2><div id="socialLinks" class="socials"></div></section>
 </main>
 <footer class="foot"><img src="assets/logo-96.webp" alt="" width="28" height="28" loading="lazy"><span data-copy="footer">© Lowride Life Radio · Player by E.T.TATTOO</span><a href="#main" data-copy="back_to_top">Back to top</a></footer>
-<div id="mini" class="mini" hidden><div class="mini-art" id="miniArt" aria-hidden="true"><img class="art-show" src="assets/now-logo-116.png?v=20261129-art5" width="44" height="44" alt=""></div><div class="mini-t"><b id="miniTitle">Lowride Life Radio</b><span id="miniArtist">Live 24/7</span></div>
+<div id="mini" class="mini" hidden>
+  <i class="screw mini-screw tl" aria-hidden="true"></i><i class="screw mini-screw tr" aria-hidden="true"></i>
+  <i class="screw mini-screw bl" aria-hidden="true"></i><i class="screw mini-screw br" aria-hidden="true"></i>
+  <div class="mini-art" id="miniArt" aria-hidden="true"><img class="art-show" src="assets/now-logo-116.png?v=20261129-art5" width="40" height="40" alt=""></div><div class="mini-vfd"><div class="mini-marquee"><div class="mini-marquee-in"><b id="miniTitle">Lowride Life Radio</b><b class="mini-title-dup" aria-hidden="true"></b></div></div><span id="miniArtist">Live 24/7</span></div>
   <button data-act="reconnect" class="mini-k" aria-label="Reconnect stream">↻</button><button data-act="play" class="mini-k play" aria-label="Play / pause"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 5l12 7-12 7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="js/config.js?v=20261129-viz2"></script><script src="js/streams.js?v=20261205-hls"></script><script src="js/plates.js?v=20261128a"></script><script src="js/bg.js?v=20261205-playback1"></script><script src="js/vfd.js?v=20261128a" defer></script><script src="js/viz.js?v=20261130-viz7" defer></script><script src="js/decks.js?v=20261130-viz7" defer></script><script src="js/demo.js?v=20261128a" defer></script><script src="js/videodeck.js?v=20261205-playback1" defer></script><script src="js/globe.js?v=20261129-globe1" defer></script><script src="js/app.js?v=20261212-bgspeed1" defer></script><script src="js/touch.js?v=20261130-viz7" defer></script><script src="js/colors.js?v=20261129-onair2" defer></script>
+<script src="js/config.js?v=20261129-viz2"></script><script src="js/streams.js?v=20261205-hls"></script><script src="js/plates.js?v=20261128a"></script><script src="js/bg.js?v=20261205-playback1"></script><script src="js/vfd.js?v=20261128a" defer></script><script src="js/viz.js?v=20261130-viz7" defer></script><script src="js/decks.js?v=20261218-jlr1" defer></script><script src="js/decks-extra.js?v=20261218-jlr1" defer></script><script src="js/demo.js?v=20261128a" defer></script><script src="js/videodeck.js?v=20261218-jlr1" defer></script><script src="js/globe.js?v=20261129-globe1" defer></script><script src="js/ticker.js?v=20261218-jlr1" defer></script><script src="js/app.js?v=20261218-jlr1" defer></script><script src="js/deck-selector.js?v=20261218-jlr1" defer></script><script src="js/touch.js?v=20261130-viz7" defer></script><script src="js/colors.js?v=20261129-onair2" defer></script>
 </body>
 </html>

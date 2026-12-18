@@ -33,11 +33,11 @@
       <i class="lip top"></i><div class="slot thin" style="left:150px;top:16px;width:600px"></div><div class="silk tiny" style="left:790px;top:14px">${model}</div>
       ${keys}
       <div class="vscreen" style="left:104px;top:36px;width:840px;height:416px"><div class="vhold"></div>
-        <div class="vover"><small>E.T.TATTOO VIDEO</small><b data-v="title">—</b><span data-v="sub"></span></div>
+        <div class="vover"><small>LOWRIDE LIFE VIDEO</small><b data-v="title">—</b><span data-v="sub"></span></div>
         <div class="vclock" data-v="time">00:00 / 00:00</div><div class="vbadge" data-v="badge">${IOS ? 'VIDEO MUTED · RADIO AUDIO ONLY' : (matchMedia('(pointer:coarse)').matches ? 'MUTED · TAP 🔈 KEY (LEFT)' : 'MUTED · TAP SPEAKER KEY FOR SOUND')}</div>
         <i class="glass big"></i></div>
       <div class="vbar" style="left:104px;top:462px;width:840px;height:58px">${bar}</div>
-      <div class="vbrand"><img src="assets/logo-96.webp" alt="" width="22" height="22"><b>E.T.TATTOO</b></div>
+      <div class="vbrand"><img src="assets/logo-96.webp" alt="" width="22" height="22"><b>LOWRIDE LIFE RADIO</b></div>
     </div></div>`;
   }
   function fit() {
