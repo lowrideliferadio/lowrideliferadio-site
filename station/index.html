@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Lowride Life Radio · South Side Austin 3D Studio</title>
+<meta name="description" content="Walk through the Lowride Life Radio South Side Austin 3D studio loft — Broadcast Booth with Mimi &amp; Lola, Beat Lab, Lounge, and Lowrider Garage Bay.">
+<link rel="icon" href="../favicon.ico">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="station.css?v=1">
+<script type="importmap">{ "imports": { "three": "../js/vendor/three-r171/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="sceneCanvas" aria-label="Lowride Life Radio 3D Studio"></canvas>
+<div id="floatingLabels" aria-hidden="true"></div>
+<div id="reticle" aria-hidden="true"></div>
+
+<!-- Top Bar -->
+<header id="topBar" class="glass hud-el">
+  <div class="brand-cluster">
+    <a class="brand-home" href="../" title="Back to Lowride Life Radio">
+      <img src="../assets/brand/llr-R-mark.png" alt="Lowride Life Radio" width="30" height="30">
+    </a>
+    <div class="brand-copy">
+      <div class="brand-title">LOWRIDE LIFE RADIO</div>
+      <div class="brand-sub"><span id="austinClock">South Side Austin</span> · <span id="timeModeBadge">Auto CST</span></div>
+    </div>
+  </div>
+
+  <div class="radio-cluster">
+    <button id="radioToggleBtn" class="btn-radio" type="button" aria-label="Play or pause live Lowride Life Radio stream">
+      <span class="onair-dot" id="onAirDot"></span>
+      <span class="radio-icon" id="radioIcon">&#9654;</span>
+      <span class="radio-label" id="radioLabel">LIVE</span>
+    </button>
+    <div class="np-ticker" title="Now Playing on Lowride Life Radio">
+      <div class="np-track" id="npTrack">Lowride Life Radio · South Side Austin</div>
+      <div class="np-meta" id="npMeta">Tap LIVE to tune the studio monitors</div>
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <button id="mobileHudToggle" class="icon-btn mobile-only" type="button" aria-label="Toggle studio controls" title="Studio Controls">☰</button>
+    <button id="helpBtn" class="icon-btn" type="button" aria-label="Controls &amp; Help" title="How to explore (?)">?</button>
+  </div>
+</header>
+
+<!-- Main Interactive HUD Dock -->
+<section id="hudDock" class="hud-el" aria-label="Studio navigation and controls">
+  <div class="dock-row glass">
+    <div class="pill-group" role="group" aria-label="Jump to room">
+      <span class="group-tag">ROOMS</span>
+      <button class="pill active" data-scene="overview" type="button">Loft Overview</button>
+      <button class="pill" data-scene="booth" type="button">Broadcast Booth</button>
+      <button class="pill" data-scene="beatlab" type="button">Beat Lab</button>
+      <button class="pill" data-scene="lounge" type="button">Lounge</button>
+      <button class="pill" data-scene="garage" type="button">Garage Bay</button>
+    </div>
+    <div class="dock-divider"></div>
+    <div class="pill-group" role="group" aria-label="Meet the hosts">
+      <span class="group-tag">HOSTS</span>
+      <button class="pill pill-host" data-host="mimi" type="button"><i class="dot dot-gold"></i>Mimi</button>
+      <button class="pill pill-host" data-host="lola" type="button"><i class="dot dot-crimson"></i>Lola</button>
+    </div>
+  </div>
+
+  <div class="tool-row glass" role="toolbar" aria-label="Studio tools">
+    <button id="camModeBtn" class="tool-btn" type="button" title="Switch Camera (V)">
+      <span class="t-ico">🎥</span><span class="t-txt" id="camModeLabel">Walk</span>
+    </button>
+    <button id="mapBtn" class="tool-btn" type="button" title="Floor Plan Mini-Map (F)">
+      <span class="t-ico">🗺️</span><span class="t-txt">Floor Plan</span>
+    </button>
+    <button id="timeBtn" class="tool-btn" type="button" title="Time &amp; Lighting (T)">
+      <span class="t-ico">🌇</span><span class="t-txt" id="timeBtnLabel">Auto CST</span>
+    </button>
+    <button id="hydroBtn" class="tool-btn tool-accent" type="button" title="Hop Lowrider Hydraulics (H)">
+      <span class="t-ico">🚘</span><span class="t-txt">Hydraulics</span>
+    </button>
+    <button id="ballBtn" class="tool-btn" type="button" title="Bounce Studio Ball (B)">
+      <span class="t-ico">🏀</span><span class="t-txt">Bounce</span>
+    </button>
+    <button id="photoBtn" class="tool-btn" type="button" title="Photo Mode (P)">
+      <span class="t-ico">📷</span><span class="t-txt">Photo</span>
+    </button>
+  </div>
+</section>
+
+<!-- Photo Mode Floating Controls -->
+<div id="photoBar" class="glass hidden" role="toolbar" aria-label="Photo mode controls">
+  <button id="snapPhotoBtn" class="pill pill-accent" type="button">📸 Snap Photo (PNG)</button>
+  <button id="exitPhotoBtn" class="pill" type="button">Exit Photo Mode (P)</button>
+</div>
+
+<!-- Floor Plan 2D Mini-Map Overlay -->
+<aside id="floorPlanPanel" class="glass hud-el hidden" aria-label="Studio Floor Plan">
+  <div class="panel-head">
+    <strong>FLOOR PLAN · TAP TO TELEPORT</strong>
+    <button id="closeMapBtn" class="mini-close" type="button" aria-label="Close floor plan">✕</button>
+  </div>
+  <canvas id="floorPlanCanvas" width="280" height="200"></canvas>
+  <div class="map-legend">
+    <span><i class="dot dot-gold"></i>You</span>
+    <span><i class="dot dot-crimson"></i>Hosts</span>
+    <span>Tap any room</span>
+  </div>
+</aside>
+
+<!-- Host Dialogue / Interaction Card -->
+<aside id="dialogueCard" class="glass hud-el hidden" role="dialog" aria-modal="false" aria-labelledby="dlgName">
+  <div class="dlg-head">
+    <div class="dlg-avatar" id="dlgAvatar">M</div>
+    <div class="dlg-id">
+      <div class="dlg-name" id="dlgName">Mimi</div>
+      <div class="dlg-role" id="dlgRole">On-Air Host · South Side Austin</div>
+    </div>
+    <button id="closeDlgBtn" class="mini-close" type="button" aria-label="Close dialogue">✕</button>
+  </div>
+  <p class="dlg-text" id="dlgText"></p>
+  <div class="dlg-choices" id="dlgChoices"></div>
+  <div class="dlg-foot">
+    <button id="dlgPlayClipBtn" class="pill pill-accent" type="button">🔊 Play Studio Cue</button>
+    <button id="dlgTuneLiveBtn" class="pill" type="button">📻 Tune Live Stream</button>
+  </div>
+</aside>
+
+<!-- Help / How To Play Modal -->
+<div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal-card glass">
+    <div class="panel-head">
+      <strong id="helpTitle">HOW TO EXPLORE THE STUDIO</strong>
+      <button id="closeHelpBtn" class="mini-close" type="button" aria-label="Close help">✕</button>
+    </div>
+    <div class="help-grid">
+      <div class="help-item"><b>Desktop Walk</b><span>WASD or Arrow keys to walk, Space to jump, drag mouse or press G for pointer-lock look.</span></div>
+      <div class="help-item"><b>iPhone / Touch</b><span>Tap anywhere on the floor to walk there. Drag with one finger to look around.</span></div>
+      <div class="help-item"><b>Interactive Studio</b><span>Tap Mimi or Lola to chat, tap the 16 MPC pads to play live beats, tap the '64 Lowrider to hit the hydraulics, or tap the broadcast console for live radio.</span></div>
+      <div class="help-item"><b>Shortcuts</b><span><b>V</b> Camera · <b>F</b> Floor Plan · <b>T</b> Time of Day · <b>H</b> Hydraulics · <b>B</b> Bounce Ball · <b>P</b> Photo Mode · <b>R</b> Reset</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Subtle Hint & Toast -->
+<div id="toast" class="glass hidden" role="status" aria-live="polite"></div>
+
+<!-- Loading Splash -->
+<div id="loadingScreen">
+  <div class="loader-box">
+    <img src="../assets/brand/llr-R-mark.png" alt="" width="56" height="56">
+    <div class="loader-title">LOWRIDE LIFE RADIO</div>
+    <div class="loader-sub">South Side Austin · Loading 3D Studio Loft…</div>
+    <div class="loader-bar"><div class="loader-fill" id="loaderFill"></div></div>
+  </div>
+</div>
+
+<noscript><div style="padding:2rem;color:#fff;font-family:sans-serif">Lowride Life Radio 3D Studio requires JavaScript and WebGL.</div></noscript>
+<script type="module" src="station.js?v=1"></script>
+</body>
+</html>
