@@ -1,0 +1,85 @@
+/* ===== Slim deck selector (Pioneer amber / Carrozzeria style) =====
+   Same outer width and left/right edges as the deck bay (.din). Slim height. Knob, arrows, LCD only. */
+.switcher.hu{--amb:#ffb238;--amb2:#ff8a1c;--ambg:#ffb23899;--gold:#c9a24a;--ink-silk:#b9bcc4;
+  display:block;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 8px;padding:0;gap:0}
+html,body,#deck,.din,.vdin,.vdeck,#videos,#ytFrame,.yt-strip,.yt-thumb,.switcher,.hero,.rig,.face,.plate{overflow-anchor:none}
+.hu .hu-sleeve{position:relative;padding:2px;border-radius:5px;
+  background:linear-gradient(#3a3c42,#16171a 45%,#0b0b0d);box-shadow:0 1px 0 #ffffff1f inset,0 -1px 0 #000 inset,0 6px 14px #000b,0 1px 3px #0008}
+.hu .hu-ear{position:absolute;top:50%;width:10px;height:18px;margin-top:-9px;border-radius:2px;
+  background:linear-gradient(90deg,#2a2b30,#4a4c52 50%,#232428);box-shadow:0 0 0 1px #000,0 1px 2px #000a}
+.hu .hu-ear.l{left:0}.hu .hu-ear.r{right:0}
+.hu .hu-hex{position:absolute;left:1px;top:5px;width:8px;height:8px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#9a9ca3,#4b4d53 60%,#1c1d20);box-shadow:0 0 0 1px #000c,inset 0 1px 0 #fff3}
+.hu .hu-hex::after{content:"";position:absolute;inset:1.5px;background:#17181b;clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%)}
+.hu .hu-plate{position:relative;display:grid;grid-template-columns:30px 24px minmax(0,1fr) 24px auto;align-items:center;gap:5px;
+  padding:3px 6px;border-radius:4px;
+  background:repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 2px,#00000014 2px 3px),
+    linear-gradient(#1d1e22,#0f1013 38%,#0a0a0c 62%,#141518);
+  box-shadow:inset 0 1px 0 #ffffff2e,inset 0 -1px 0 #000,inset 0 0 0 1px #00000080,inset 0 6px 8px -6px #ffffff14,inset 0 -6px 8px -6px #000}
+.hu .hu-plate::before{content:"";position:absolute;left:8px;right:8px;top:2px;height:1px;background:linear-gradient(90deg,transparent,var(--gold) 12%,#e9cf86 50%,var(--gold) 88%,transparent);opacity:.5}
+.hu .hu-plate::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(105deg,transparent 30%,#ffffff0a 45%,transparent 60%)}
+.hu .hu-screw{position:absolute;width:5px;height:5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8c8e95,#35373c 65%,#121315);box-shadow:0 0 0 1px #000b,0 1px 0 #ffffff14}
+.hu .hu-screw::after{content:"";position:absolute;left:1px;right:1px;top:2px;height:1px;background:#0d0d0f;transform:rotate(35deg)}
+.hu .tl{left:3px;top:3px}.hu .tr{right:3px;top:3px}.hu .bl{left:3px;bottom:3px}.hu .br{right:3px;bottom:3px}
+.hu .silk{display:block;font:700 6px/1 Orbitron,sans-serif;letter-spacing:.14em;color:var(--ink-silk);opacity:.78;text-transform:uppercase;text-align:center;white-space:nowrap;position:static;transform:none}
+.hu .hu-knob{position:relative;width:30px;height:30px;justify-self:center;align-self:center;padding:0;border:0;background:transparent;cursor:pointer;touch-action:none;appearance:none;-webkit-appearance:none}
+.hu .hu-knob:focus-visible{outline:2px solid var(--amb);outline-offset:1px;border-radius:50%}
+.hu .hu-ring{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,transparent 56%,#2a1300 57%,var(--amb2) 61%,var(--amb) 63.5%,#ffd27a 65.5%,var(--amb2) 68%,#2a1300 71%,#0b0b0c 72%),
+    radial-gradient(circle,#111 0 72%,#2a2b2f 74%,#0a0a0b 78%);
+  box-shadow:0 0 8px #ff9a2a55,0 0 0 1px #000,inset 0 1px 1px #ffffff22}
+.hu .hu-cap{position:absolute;inset:6px;border-radius:50%;pointer-events:none;
+  background:repeating-conic-gradient(#2c2d31 0 4deg,#141518 4deg 8deg),#1a1b1e;
+  box-shadow:0 0 0 2px #0a0a0b,0 1px 3px #000c,inset 0 1px 2px #ffffff2a,inset 0 -1px 2px #000c;transform:rotate(var(--hu-rot,-120deg));transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.hu .hu-cap::before{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#3a3b40,#16171a 70%);box-shadow:inset 0 1px 0 #ffffff26}
+.hu .hu-tick{position:absolute;left:50%;top:1px;width:2px;height:4px;margin-left:-1px;border-radius:1px;background:var(--amb);box-shadow:0 0 4px var(--amb)}
+.hu .hu-k{position:relative;border:0;cursor:pointer;color:var(--amb);border-radius:4px;font:800 9px/1 Orbitron,sans-serif;
+  background:linear-gradient(#2b2c31,#18191c 55%,#111214);
+  box-shadow:0 0 0 1px #000,0 1px 0 #050506,0 1px 3px #000b,inset 0 1px 0 #ffffff26,inset 0 -1px 2px #0009;
+  text-shadow:0 0 4px var(--amb2),0 0 6px #ff8a1c88;transition:transform .06s,box-shadow .06s;touch-action:manipulation}
+.hu .hu-k:active{transform:translateY(1px);box-shadow:0 0 0 1px #000,0 1px 0 #050506,0 1px 2px #000b,inset 0 1px 3px #000c}
+.hu .hu-k:focus-visible{outline:2px solid var(--amb);outline-offset:1px}
+.hu .hu-side{display:flex;flex-direction:column;align-items:center;gap:0}
+.hu .hu-seek{width:24px;height:24px;padding:0;font-size:8px;letter-spacing:-.12em}
+.hu .hu-seek b{display:block;transform:translateX(-1px)}
+.hu .hu-lcd{position:relative;height:24px;border-radius:3px;overflow:hidden;display:grid;grid-template-columns:1fr auto;grid-template-rows:7px 1fr;column-gap:6px;padding:2px 6px 2px;min-width:0;
+  background:radial-gradient(120% 140% at 50% 0%,#1f1203,#0a0602 70%);
+  box-shadow:0 0 0 1px #000,0 0 0 2px #1c1d20,0 0 0 3px #000,inset 0 0 8px #000,inset 0 0 0 1px #ffb2381a}
+.hu .hu-lcd::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.10;
+  background:radial-gradient(circle,var(--amb) 0 .5px,transparent .8px) 0 0/2px 2px}
+.hu .hu-ind{grid-column:1/-1;display:flex;gap:5px;font:700 5px/7px Orbitron,sans-serif;letter-spacing:.12em;color:#ffb23826}
+.hu .hu-ind .on{color:var(--amb);text-shadow:0 0 3px var(--amb2)}
+.hu .hu-dm{position:relative;min-width:0;overflow:hidden;align-self:center;filter:drop-shadow(0 0 2px var(--amb2)) drop-shadow(0 0 5px #ff8a1c66)}
+.switcher.hu .deck-name{margin:0;text-align:left;font:900 10px/12px Orbitron,sans-serif;letter-spacing:.05em;color:#ffc35a;white-space:nowrap;overflow:hidden;text-overflow:clip;text-indent:0;
+  animation:hu-marq var(--hu-dur,0s) linear infinite;
+  -webkit-mask:radial-gradient(circle,#000 0 .7px,transparent 1px) 0 0/1.8px 1.8px;mask:radial-gradient(circle,#000 0 .7px,transparent 1px) 0 0/1.8px 1.8px}
+.hu .hu-seg{position:relative;align-self:center;min-width:24px;text-align:right;font:800 9px/1 Orbitron,sans-serif;letter-spacing:.06em;font-style:italic}
+.hu .hu-seg .ghost{color:#ffb2381c;font-style:italic}
+.hu .hu-seg b{position:absolute;right:0;top:0;color:var(--amb);text-shadow:0 0 4px var(--amb2)}
+.hu .hu-spec{position:absolute;right:34px;top:2px;height:6px;display:flex;gap:1px;align-items:flex-end}
+.hu .hu-spec i{width:2px;height:100%;transform-origin:bottom;
+  background:linear-gradient(0deg,var(--amb) 0 60%,#ff6a1a 60% 85%,#ff3b2a 85%);
+  -webkit-mask:repeating-linear-gradient(0deg,#000 0 1px,transparent 1px 1.6px);mask:repeating-linear-gradient(0deg,#000 0 1px,transparent 1px 1.6px);
+  box-shadow:0 0 2px #ff8a1c;animation:hu-eq 1.1s ease-in-out infinite alternate}
+.hu .hu-spec i:nth-child(3n){animation-duration:.8s}.hu .hu-spec i:nth-child(4n+1){animation-duration:1.4s}.hu .hu-spec i:nth-child(5n+2){animation-delay:-.5s}
+.hu .hu-spec i:nth-child(2n){animation-delay:-.3s}
+@keyframes hu-marq{0%,18%{text-indent:0}82%,100%{text-indent:calc(-1 * var(--hu-over,0px))}}
+@keyframes hu-eq{0%{transform:scaleY(.2)}40%{transform:scaleY(.85)}70%{transform:scaleY(.45)}100%{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.switcher.hu .deck-name{animation:none;text-overflow:ellipsis}.hu .hu-spec i{animation:none;transform:scaleY(.6)}.hu .hu-cap{transition:none}}
+.hu .hu-glass{position:absolute;inset:0;pointer-events:none;background:linear-gradient(170deg,#ffffff14,transparent 38%),linear-gradient(0deg,#0000004d,transparent 40%)}
+.hu .dots{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;padding:0;margin:-1px}
+.hu .hu-badge{display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:right;align-self:center;justify-content:center;border-left:1px solid #ffffff10;padding-left:6px}
+.hu .hu-badge b{font:900 8px/1 Orbitron,sans-serif;letter-spacing:.1em;color:var(--gold);background:linear-gradient(#f3dc9a,#c9a24a 55%,#8c6c27);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hu .hu-badge span{font:800 6px/1 Orbitron,sans-serif;letter-spacing:.1em;color:#e6e7ea}
+.hu .hu-badge small{font:700 5px/1.15 Orbitron,sans-serif;letter-spacing:.12em;color:var(--ink-silk);opacity:.7}
+@media (max-width:600px){
+  .switcher.hu{padding:0;margin:6px 0 8px;max-width:none;width:100%}
+  .hu .hu-ear{display:none}
+  .hu .hu-badge{display:none}
+  .hu .hu-plate{grid-template-columns:32px 28px minmax(0,1fr) 28px;gap:4px;padding:3px 5px}
+  .hu .hu-knob{width:32px;height:32px}.hu .hu-cap{inset:6px}.hu .hu-tick{height:4px;top:1px}
+  .hu .hu-lcd{height:28px;padding:2px 6px}
+  .switcher.hu .deck-name{font-size:10px;line-height:13px}
+  .hu .hu-seg{font-size:9px;min-width:26px}.hu .hu-spec{right:36px;height:6px}
+  .hu .hu-seek{width:28px;height:28px}
+}

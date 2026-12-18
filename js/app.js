@@ -1,6 +1,19 @@
 /* Lowride Life Radio — car-deck player, deck switcher, now playing, sections. No framework. */
 (function () {
   const C = window.ETB_SITE, DECKS = window.ETB_DECKS, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  function paintMiniText(title, artist) {
+    const tEl = $('#miniTitle'), aEl = $('#miniArtist');
+    if (tEl) tEl.textContent = title || '';
+    const dup = document.querySelector('.mini-title-dup');
+    if (dup) dup.textContent = title || '';
+    if (aEl) aEl.textContent = artist || '';
+    const mq = tEl && tEl.closest('.mini-marquee');
+    if (mq) {
+      mq.classList.remove('scroll');
+      void mq.offsetWidth;
+      mq.classList.toggle('scroll', tEl.scrollWidth > mq.clientWidth + 2);
+    }
+  }
   const Q = new URLSearchParams(location.search), DEMO = Q.has('demo');
   // PRE-LAUNCH: the site can go live before the stream server exists (config.js prelaunch:true or no api).
   // No fake numbers: the player says the stream is launching soon and nothing tries to connect.
@@ -9,7 +22,7 @@
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const st = {np: {}, npAt: 0, show: '', vfd: null, t: 0, spec: new Float32Array(64), peaks: new Float32Array(64), levelL: 0, levelR: 0, playing: false, live: false, loud: false,
-    title: 'LOWRIDE LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT'};
+    title: 'LOWRIDE LIFE RADIO · LIVE 24/7', listeners: 0, mode: 0, vol: 1, muted: false, section: 0, boot: 1, eqPreset: localStorage.getItem('etb.eq') || 'FLAT', illum: localStorage.getItem('etb.illum') || 'amber'};
   /* Volume: 0–1 is 0–100% and is LINEAR via au.volume. 100% = the stream's own level.
      No boost past 100%: that needs Web Audio on the audible path, which makes iPhone Bluetooth
      sound filtered. New visitors start at 100%. Remembered as etb.vol. */
@@ -445,6 +458,33 @@
     st.loud = st.eqPreset !== 'FLAT';
   }
 
+  /* ---------------- scroll pin: brief deck-switch window only; cancel on any user scroll (from Jet Life Radio) ---------------- */
+  const DECK_UI = '#deck, .switcher.hu, .bar, .pgrid, .mini, #vdeck, .vdin, #videos, .vdeck-bar';
+  let pinGen = 0, pinTimer = 0, pinOnScroll = null, pinXY = null, clickLock = null, userScrollAt = 0;
+  function releasePin() {
+    pinGen++;
+    if (pinOnScroll) { removeEventListener('scroll', pinOnScroll); pinOnScroll = null; }
+    if (pinTimer) { clearTimeout(pinTimer); pinTimer = 0; }
+    pinXY = null; clickLock = null;
+  }
+  function markUserScroll() { userScrollAt = performance.now(); releasePin(); }
+  addEventListener('wheel', markUserScroll, {passive: true, capture: true});
+  addEventListener('touchmove', markUserScroll, {passive: true, capture: true});
+  addEventListener('keydown', e => { if (e.key === 'PageUp' || e.key === 'PageDown' || e.key === 'Home' || e.key === 'End') markUserScroll(); }, {capture: true});
+  function holdPin() {
+    const x = scrollX, y = scrollY, gen = ++pinGen;
+    if (pinOnScroll) { removeEventListener('scroll', pinOnScroll); pinOnScroll = null; }
+    if (pinTimer) { clearTimeout(pinTimer); pinTimer = 0; }
+    pinXY = [x, y];
+    const apply = () => { if (pinGen !== gen || !pinXY) return; if (scrollX !== pinXY[0] || scrollY !== pinXY[1]) scrollTo(pinXY[0], pinXY[1]); };
+    pinOnScroll = apply;
+    addEventListener('scroll', pinOnScroll, {passive: true});
+    let n = 0;
+    const tick = () => { if (pinGen !== gen || !pinXY) return; apply(); if (++n < 16) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    pinTimer = setTimeout(() => { if (pinGen === gen) { apply(); releasePin(); } }, 280);
+  }
+
   /* ---------------- decks: mount, switch (arrows, dots, swipe, keyboard), remember ---------------- */
   let cur = Math.max(0, DECKS.findIndex(d => d.id === (Q.get('deck') || localStorage.getItem('etb.deck'))));
   const stage = $('#deck'), V = {};
@@ -468,6 +508,9 @@
     $$('.dots button').forEach((b, k) => b.setAttribute('aria-current', k === cur));
     st.boot = animate && !RM ? 0 : 1; st.mode = 0; st.deckId = d.id;
     document.documentElement.style.setProperty('--deck-ar', d.w / d.h);
+    stage.classList.toggle('illum-amber', st.illum === 'amber');
+    stage.classList.toggle('illum-blue', st.illum !== 'amber');
+    holdPin();
   }
   function fit() {
     const d = DECKS[cur], w = Math.floor(stage.clientWidth), k = w / d.w; if (window.ETB_VIDEO) ETB_VIDEO.fit(); stage.style.height = (d.h * k) + 'px';
@@ -480,6 +523,15 @@
   $('.dots').innerHTML = DECKS.map((d, i) => `<button aria-label="${d.name} deck"></button>`).join('');
   $$('.dots button').forEach((b, i) => b.onclick = () => mount(i));
   let ENABLED = DECKS.map(d => d.id);
+  // Published site config still lists only the original four. Auto-enable any skin
+  // registered later (ETB_REGISTER_DECK) until the owner explicitly curates those ids.
+  function enableDecks(fromCfg) {
+    const ids = DECKS.map(d => d.id), stock = ['nightrider', 'multicd', 'stack', 'touch'];
+    if (!fromCfg || !fromCfg.length) return ids;
+    const extra = ids.filter(id => !stock.includes(id));
+    if (extra.some(id => fromCfg.includes(id))) return fromCfg.filter(id => ids.includes(id));
+    return fromCfg.concat(extra.filter(id => !fromCfg.includes(id)));
+  }
   function nextEnabled(dir) { for (let k = 1; k <= DECKS.length; k++) { const j = (cur + dir * k + DECKS.length * 4) % DECKS.length; if (ENABLED.includes(DECKS[j].id)) return j; } return cur; }
   $('#prevDeck').onclick = () => mount(nextEnabled(-1)); $('#nextDeck').onclick = () => mount(nextEnabled(1));
   let sx = null, sy = null;   // swipe to switch decks (mobile)
@@ -504,6 +556,13 @@
     if (a === 'mode') return mount(nextEnabled(1));
     if (a === 'reconnect') return reconnectNow();
     if (a.startsWith('eq:')) { st.eqPreset = a.slice(3); localStorage.setItem('etb.eq', st.eqPreset); applyEQ(); return; }
+    if (a === 'illum') {
+      st.illum = st.illum === 'amber' ? 'blue' : 'amber';
+      try { localStorage.setItem('etb.illum', st.illum); } catch (_) {}
+      stage.classList.toggle('illum-amber', st.illum === 'amber');
+      stage.classList.toggle('illum-blue', st.illum !== 'amber');
+      return;
+    }
     if (a.startsWith('preset')) { const i = +a.slice(6) - 1; st.section = i;
       if (window.ETB_PRESETS[i][1] === 'live') { if (!st.playing) play(); scrollTo({top: 0, behavior: RM ? 'auto' : 'smooth'}); }
       else document.getElementById(window.ETB_PRESETS[i][1])?.scrollIntoView({behavior: RM ? 'auto' : 'smooth'}); }
@@ -589,7 +648,8 @@
     applyPlayerArt();
     window._npArtAlt = [n.title, n.artist].filter(Boolean).join(' — ') || (C.station + ' — now playing');
     $('#npTitle').textContent = n.title || C.station; $('#npArtist').textContent = n.artist || C.tagline;
-    $('#miniTitle').textContent = n.title || C.station; $('#miniArtist').textContent = n.artist || C.tagline;
+    paintMiniText(n.title || C.station, n.artist || C.tagline);
+    if (window.ETB_TICKER) ETB_TICKER.refresh();
     $('#npShow').textContent = d.live ? 'LIVE ON AIR' : (d.show ? 'NOW · ' + d.show : 'AUTO DJ'); $('#npLis').textContent = (d.listeners || 0).toLocaleString('en-US');
     document.documentElement.classList.toggle('onair', d.on_air !== false);
     if (PRE) { $('#npShow').textContent = 'COMING SOON'; $('#npLis').textContent = '—'; const pl = $('.onair-pill>span'); if (pl) pl.textContent = 'SOON'; }
@@ -645,6 +705,9 @@
       : n ? `${nf} listening right now · no city-level locations to plot yet` : 'Nobody plotted yet. Tune in and put your city on the map.'; }).catch(() => {}); }
   function renderSocials(list) { $('#socialLinks').innerHTML = list.filter(s => !String(s.label || '').startsWith('_')).map(s => s.url ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.label)}</a>` : `<span class="soon">${esc(s.label)}</span>`).join(''); }
   renderSocials(C.socials);
+
+  function readTickLocal() { try { const v = JSON.parse(localStorage.getItem('llr.ticker') || 'null'); return v && typeof v === 'object' ? v : null; } catch (_) { return null; } }
+  addEventListener('storage', e => { if (e.key === 'llr.ticker' && window.ETB_TICKER && !(SITE && SITE.ticker)) ETB_TICKER.apply(readTickLocal() || undefined); });
 
   /* ---------------- owner settings (colours, text, decks, presets …) applied live ---------------- */
   const HERO_DEF = 'assets/brand/llr-full.webp';
@@ -742,7 +805,8 @@
     LASTBG = c.background; ETB_BG.apply($('#bgl'), c.background, PV_DEVICE);
     if (c.presets) { const next = c.presets.filter(p => p && p.target !== 'requests' && p.target !== 'djs').map(p => [p.label, p.target === 'live' ? 'live' : p.target]); window.ETB_PRESETS.splice(0, window.ETB_PRESETS.length, ...next); }
     if (c.socials) renderSocials(c.socials); renderPgrid();
-    ENABLED = (c.decks && c.decks.enabled) || ENABLED;
+    if (window.ETB_TICKER) ETB_TICKER.apply(c.ticker || readTickLocal() || undefined);
+    ENABLED = enableDecks(c.decks && c.decks.enabled);
     $$('.dots button').forEach((b, k) => b.hidden = !ENABLED.includes(DECKS[k].id));
     VCFG = c.video || VCFG; $('.vdin').hidden = VCFG.enabled === false;
     const want = Q.get('deck') || localStorage.getItem('etb.deck'); const def = DECKS.findIndex(d => d.id === (c.decks && c.decks.default));

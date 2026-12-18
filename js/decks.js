@@ -5,7 +5,7 @@
   const btn = (act, x, y, w, h, cls, inner, label) =>
     `<button class="k ${cls}" data-act="${act}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" aria-label="${label || act}">${inner || ''}</button>`;
   const cv = (id, x, y, w, h) => `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><canvas data-vfd="${id}" data-w="${w}" data-h="${h}"></canvas><i class="glass"></i></div>`;
-  const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>E.T.TATTOO</b><small>${model}</small></span></div>`;
+  const brand = (x, y, model, cls = '') => `<div class="brand ${cls}" style="left:${x}px;top:${y}px"><img src="assets/logo-96.webp" alt="" width="34" height="34"><span><b>LOWRIDE LIFE</b><small>${model}</small></span></div>`;
   const ICON = {play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'};
   const VIZK = ['SPACE', 'TYPE A', 'TYPE B', 'TYPE C', 'TYPE D', 'CHROME', 'DOLPHIN', 'DUNGEON', 'PIPES', 'CANDY'];
   const VIZN = ['Space Producer', 'Type-A', 'Type-B', 'Type-C bar meter', 'Type-D', 'Chrome spectrum bars', '90s dolphin LCD', '8-bit dungeon crawler', '3D pipes screensaver', 'Candy-paint particle burst'];
@@ -287,5 +287,12 @@
   };
 
   window.ETB_DECKS = [nightrider, multicd, stack, touch];
+  window.ETB_EQP = EQP;
+  // Toolkit so extra skins (js/decks-extra.js, loaded next) can register without editing this file.
+  window.ETB_DECK_LIB = {btn, cv, brand, ICON, vizRow, vizOn, cyc, scroll, hhmm, resample, bootMask, volCol, volCap, volSeg, volDeck, volLine, volBoost, PRESETS, EQP, VIZK, VIZN};
+  window.ETB_REGISTER_DECK = function (d) {
+    if (!d || !d.id || ETB_DECKS.some(x => x.id === d.id)) return;
+    ETB_DECKS.push(d);
+  };
   window.ETB_PRESETS = PRESETS;
 })();
