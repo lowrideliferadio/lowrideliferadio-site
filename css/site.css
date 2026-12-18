@@ -464,3 +464,10 @@ html,body{max-width:100%;overflow-x:hidden}
 .llr-herowrap[data-place=above] .llr-hero,.llr-herowrap[data-place=below] .llr-hero{margin-left:auto;margin-right:auto}
 .llr-herowrap{width:min(640px,94vw);margin-left:auto;margin-right:auto}
 @media (orientation:landscape) and (max-height:500px){.llr-herowrap{width:min(640px,94vw)}}
+
+/* ---- Lowride: the "top" ticker sits ABOVE the logo picture (never over the wordmark), with clean spacing ---- */
+.llr-herowrap[data-place=top]{display:flex;flex-direction:column;gap:10px}
+.llr-herowrap .jlr-ticker[data-place=top]{position:relative;left:auto;right:auto;top:auto;bottom:auto;order:0;border-top:1px solid color-mix(in srgb, var(--tick-color) 55%, transparent)}
+.llr-herowrap[data-place=top] .llr-hero{order:1}
+.llr-herowrap[data-place=above]{gap:10px}
+@media (max-width:480px){.llr-herowrap[data-place=top],.llr-herowrap[data-place=above]{gap:8px}}
