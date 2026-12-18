@@ -7,16 +7,21 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Lowride Life Radio · South Side Austin 3D Studio Loft</title>
-<meta name="description" content="Walk through the sunlit Lowride Life Radio South Side Austin 3D studio loft — Broadcast Booth with Mimi &amp; Lola, Beat Lab, Lounge &amp; Taco Bar, and Lowrider Garage Bay.">
+<meta name="description" content="Walk through the golden-hour Lowride Life Radio South Side Austin 3D studio loft — Broadcast Booth with Mimi &amp; Lola, Beat Lab with Akai MPC Live III, MPC One &amp; KRK Classic 5 monitors, interactive Studio Web Browser, Lounge &amp; Taco Bar, and Lowrider Garage Bay.">
 <link rel="icon" href="../favicon.ico">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="station.css?v=2">
+<link rel="stylesheet" href="station.css?v=3">
 <script type="importmap">{ "imports": { "three": "../js/vendor/three-r171/three.module.min.js" } }</script>
 </head>
 <body>
 <canvas id="sceneCanvas" aria-label="Lowride Life Radio South Side Austin 3D Studio Loft"></canvas>
-<div id="floatingLabels" aria-hidden="true"></div>
 <div id="reticle" aria-hidden="true"></div>
+
+<!-- Brew-Style World-Space Floating Proximity Prompt Pill -->
+<button id="proximityPrompt" class="prox-pill hidden" type="button" aria-live="polite">
+  <span class="prox-key" id="proxKey">E</span>
+  <span class="prox-text" id="proxText">Talk to Mimi</span>
+</button>
 
 <!-- Top Floating Brew-Style HUD -->
 <header id="topHud" class="hud-el">
@@ -43,7 +48,7 @@
 
     <div class="icon-group glass">
       <button id="timeBtn" class="pill-btn" type="button" title="Switch lighting">
-        <span id="timeLabel">Daylight</span>
+        <span id="timeLabel">Golden Hour</span>
       </button>
       <button id="mapBtn" class="icon-btn" type="button" title="2D Floor Plan (M)" aria-label="Floor Plan">&#9638;</button>
       <button id="camBtn" class="icon-btn" type="button" title="Switch Camera (V)" aria-label="Camera">&#128247;</button>
@@ -64,6 +69,7 @@
     <span class="dock-sep"></span>
     <button class="chip chip-host" data-host="mimi" type="button"><span class="dot-gold"></span>Mimi</button>
     <button class="chip chip-host" data-host="lola" type="button"><span class="dot-rose"></span>Lola</button>
+    <button id="browserDockBtn" class="chip chip-browser" type="button">Browser</button>
     <button id="hydroBtn" class="chip chip-hydro" type="button">Hydraulics</button>
   </div>
 </nav>
@@ -79,22 +85,21 @@
   <button id="mobileJumpBtn" class="jump-btn glass" type="button" aria-label="Jump">JUMP</button>
 </div>
 
-<!-- Host Dialogue Card -->
-<aside id="hostCard" class="glass hud-el hidden" role="dialog" aria-live="polite">
-  <button id="hostClose" class="card-close" type="button" aria-label="Close">&times;</button>
-  <div class="host-header">
-    <div class="host-avatar" id="hostAvatar">M</div>
-    <div>
-      <div class="host-name" id="hostName">Mimi</div>
-      <div class="host-role" id="hostRole">British Host · South Side Austin</div>
+<!-- Brew-Style Blurred Dialogue Overlay (Mimi & Lola with Branching Replies!) -->
+<div id="hostBackdrop" class="dialogue-backdrop hidden" role="dialog" aria-modal="true" aria-live="polite">
+  <aside id="hostCard" class="glass dialogue-card">
+    <button id="hostClose" class="card-close" type="button" aria-label="Close">&times;</button>
+    <div class="host-header">
+      <div class="host-avatar" id="hostAvatar">M</div>
+      <div>
+        <div class="host-name" id="hostName">Mimi</div>
+        <div class="host-role" id="hostRole">British Host · South Side Austin</div>
+      </div>
     </div>
-  </div>
-  <p class="host-line" id="hostLine"></p>
-  <div class="host-actions">
-    <button id="hostNextLine" class="btn-accent" type="button">Next Line</button>
-    <button id="hostTuneBtn" class="btn-ghost" type="button">Tune Live</button>
-  </div>
-</aside>
+    <p class="host-line" id="hostLine"></p>
+    <div class="host-replies" id="hostReplies"></div>
+  </aside>
+</div>
 
 <!-- Hydraulics Drawer -->
 <aside id="hydroPanel" class="glass hud-el hidden" role="dialog" aria-label="Lowrider Hydraulics">
@@ -110,14 +115,123 @@
   </div>
 </aside>
 
-<!-- Beat Lab 16-Pad MPC Drawer -->
-<aside id="mpcPanel" class="glass hud-el hidden" role="dialog" aria-label="Beat Lab 16-Pad MPC">
-  <div class="panel-head">
-    <span>Beat Lab · 16-Pad MPC</span>
-    <button id="mpcClose" class="card-close" type="button" aria-label="Close">&times;</button>
+<!-- Brew-Style macOS / Studio Computer Web Browser + Live Stream Control Modal -->
+<div id="browserModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Studio Computer Web Browser &amp; Stream Control">
+  <div class="browser-window glass">
+    <!-- Built-in Live Stream Control Strip -->
+    <div class="stream-strip">
+      <div class="stream-strip-left">
+        <button id="modalStreamBtn" class="btn-live" type="button">
+          <span class="live-dot"></span>
+          <span id="modalStreamIcon">&#9654;</span>
+          <span id="modalStreamLabel">LIVE</span>
+        </button>
+        <div class="stream-np">
+          <div class="stream-np-title" id="modalNpTrack">Lowride Life Radio</div>
+          <div class="stream-np-sub" id="modalNpArtist">South Side Austin · 24/7</div>
+        </div>
+      </div>
+      <div class="stream-strip-right">
+        <span class="listener-pill" id="modalListeners">ON AIR</span>
+        <label class="vol-wrap" title="Stream Volume">
+          <span>VOL</span>
+          <input id="modalVolSlider" type="range" min="0" max="100" value="85" aria-label="Stream volume">
+        </label>
+        <button id="modalReloadStream" class="mini-btn" type="button" title="Reload page &amp; metadata">&#8635;</button>
+        <button id="browserClose" class="card-close" type="button" aria-label="Close">&times;</button>
+      </div>
+    </div>
+
+    <!-- macOS Tab & Address Toolbar -->
+    <div class="browser-chrome">
+      <div class="traffic-lights" aria-hidden="true">
+        <span class="tl red"></span><span class="tl yel"></span><span class="tl grn"></span>
+      </div>
+      <div class="browser-tabs" role="tablist">
+        <button class="btab active" data-url="https://stream.lowrideliferadio.com/" type="button">Stream Control</button>
+        <button class="btab" data-url="https://stream.lowrideliferadio.com/studio/" type="button">Studio Decks</button>
+        <button class="btab" data-url="https://lowrideliferadio.com/" type="button">Lowride Site</button>
+      </div>
+      <form id="browserUrlForm" class="browser-url-form">
+        <input id="browserUrlInput" type="text" value="https://stream.lowrideliferadio.com/" spellcheck="false" autocomplete="off" aria-label="Browser URL">
+        <button class="mini-btn" type="submit">Go</button>
+        <a id="browserExtLink" class="mini-btn ext-link" href="https://stream.lowrideliferadio.com/" target="_blank" rel="noopener">Open in New Tab &#8599;</a>
+      </form>
+    </div>
+
+    <!-- Real Scrollable Embedded Browser Viewport -->
+    <div class="browser-frame-wrap">
+      <iframe id="browserIframe" title="Lowride Life Radio Studio Browser" src="about:blank" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allow="autoplay; fullscreen"></iframe>
+    </div>
   </div>
-  <div id="mpcGrid" class="mpc-grid"></div>
-</aside>
+</div>
+
+<!-- Full Functioning Akai MPC Live III / MPC One Workstation Modal -->
+<div id="mpcModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Akai MPC Workstation">
+  <div id="mpcUnit" class="mpc-unit skin-live3">
+    <div class="mpc-topbar">
+      <div class="mpc-brand">
+        <span class="akai-badge">AKAI</span>
+        <span class="akai-model" id="mpcModelLabel">PROFESSIONAL · MPC LIVE III</span>
+      </div>
+      <div class="mpc-model-switch">
+        <button class="mpc-skin-btn active" data-skin="live3" type="button">MPC Live III</button>
+        <button class="mpc-skin-btn" data-skin="one" type="button">MPC One</button>
+      </div>
+      <div class="mpc-presets">
+        <button class="mpc-preset-btn" data-preset="southside" type="button">South Side 92</button>
+        <button class="mpc-preset-btn" data-preset="lowrider" type="button">Lowrider 86</button>
+        <button class="mpc-preset-btn" data-preset="grimy140" type="button">Grimy 140</button>
+      </div>
+      <button id="mpcClose" class="card-close" type="button" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="mpc-body">
+      <!-- Left: 4x4 Velocity-Sensitive RGB Pads + Bank & Performance Controls -->
+      <div class="mpc-left">
+        <div class="mpc-perf-bar">
+          <button id="mpcBankBtn" class="hw-btn active" type="button">BANK A</button>
+          <button id="mpcFullLvlBtn" class="hw-btn active" type="button">FULL LVL</button>
+          <button id="mpc16LvlBtn" class="hw-btn" type="button">16 LVL</button>
+          <button id="mpcRepeatBtn" class="hw-btn" type="button">REPEAT: OFF</button>
+          <button id="mpcMuteBtn" class="hw-btn" type="button">MUTE</button>
+          <button id="mpcUndoBtn" class="hw-btn" type="button">UNDO</button>
+        </div>
+        <div id="mpcGrid" class="mpc-pad-grid"></div>
+      </div>
+
+      <!-- Right: 7-Inch Live Touchscreen + 16-Step Sequencer + Transport + 4 Q-Link Knobs -->
+      <div class="mpc-right">
+        <div class="mpc-screen-bezel">
+          <canvas id="mpcScreenCanvas" width="520" height="210"></canvas>
+        </div>
+
+        <div class="mpc-step-row" id="mpcStepRow" aria-label="16-Step Sequencer"></div>
+
+        <div class="mpc-transport-row">
+          <button id="mpcRecBtn" class="hw-btn tr-rec" type="button">REC</button>
+          <button id="mpcOverdubBtn" class="hw-btn tr-ovd" type="button">OVERDUB</button>
+          <button id="mpcStopBtn" class="hw-btn" type="button">STOP</button>
+          <button id="mpcPlayBtn" class="hw-btn tr-play" type="button">PLAY</button>
+          <button id="mpcPlayStartBtn" class="hw-btn" type="button">PLAY START</button>
+          <button id="mpcTapBtn" class="hw-btn tr-tap" type="button">TAP TEMPO</button>
+          <button id="mpcMetroBtn" class="hw-btn" type="button">METRO</button>
+          <button id="mpcEraseBtn" class="hw-btn" type="button">ERASE PAD</button>
+          <button id="mpcClearBtn" class="hw-btn" type="button">CLEAR ALL</button>
+        </div>
+
+        <div class="mpc-qlinks">
+          <label class="qlink"><span>BPM <strong id="qBpmVal">92</strong></span><input id="qBpm" type="range" min="60" max="180" value="92"></label>
+          <label class="qlink"><span>SWING <strong id="qSwingVal">58%</strong></span><input id="qSwing" type="range" min="50" max="70" value="58"></label>
+          <label class="qlink"><span>CUTOFF <strong id="qCutVal">14k</strong></span><input id="qCutoff" type="range" min="350" max="16000" value="14000"></label>
+          <label class="qlink"><span>RES <strong id="qResVal">1.2</strong></span><input id="qRes" type="range" min="0.5" max="14" step="0.5" value="1.2"></label>
+          <label class="qlink"><span>PITCH <strong id="qPitchVal">0st</strong></span><input id="qPitch" type="range" min="-12" max="12" value="0"></label>
+          <label class="qlink"><span>GRIME <strong id="qDriveVal">25%</strong></span><input id="qDrive" type="range" min="0" max="100" value="25"></label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- 2D Floor Plan Modal -->
 <div id="mapModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Studio Floor Plan">
@@ -139,9 +253,9 @@
     </div>
     <ul class="help-list">
       <li><strong>Mobile Move:</strong> Drag the bottom-left thumb joystick to walk &amp; strafe smoothly.</li>
-      <li><strong>Mobile Look:</strong> Drag anywhere on the right side of the screen to look around (works simultaneously with walking!).</li>
-      <li><strong>Desktop Move:</strong> <code>WASD</code> or Arrow keys, <code>Space</code> to jump, drag mouse or press <code>G</code> for pointer-lock look.</li>
-      <li><strong>Interact:</strong> Tap Mimi or Lola in the Booth, tap the MPC in Beat Lab to play 16 drum pads, or tap the ’64 Impala for hydraulics!</li>
+      <li><strong>Mobile Look:</strong> Drag anywhere on the right side of the screen to look around (simultaneous with walking!).</li>
+      <li><strong>Desktop Move:</strong> <code>WASD</code> or Arrow keys, <code>Space</code> to jump, <code>E</code> to interact with nearby prompts, <code>G</code> for pointer-lock look.</li>
+      <li><strong>Interactive Loft:</strong> Tap Mimi or Lola to chat, tap any studio computer or the Wall Dashboard for Stream Control &amp; Web Browser, tap the Akai MPC Live III or MPC One in Beat Lab to cook beats, or tap the ’64 Impala for hydraulics!</li>
       <li><strong>Shortcuts:</strong> <code>M</code> Floor Plan · <code>V</code> Camera · <code>P</code> Photo Mode.</li>
     </ul>
   </div>
@@ -163,6 +277,6 @@
   </div>
 </div>
 
-<script type="module" src="station.js?v=2"></script>
+<script type="module" src="station.js?v=3"></script>
 </body>
 </html>
