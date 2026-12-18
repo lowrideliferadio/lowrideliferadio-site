@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { StudioAudio } from './audio.js';
-import { buildWorld, ZONES, HOSTS, BOUNDS, PROXIMITY_POINTS } from './world.js';
-import { MpcWorkstation } from './mpc-engine.js';
+import { StudioAudio } from './audio.js?v=4';
+import { buildWorld, ZONES, HOSTS, BOUNDS, PROXIMITY_POINTS } from './world.js?v=4';
+import { MpcWorkstation } from './mpc-engine.js?v=4';
 
 const canvas = document.getElementById('sceneCanvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -14,6 +14,7 @@ renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
+
 scene.background = new THREE.Color(0xdca97a);
 scene.fog = new THREE.FogExp2(0xd4a984, 0.0052);
 
@@ -256,7 +257,7 @@ function openMpc(skin = 'live3') {
 buildMpcDom();
 renderMpcUI();
 
-document.querySelectorAll('.mpc-skin-btn').forEach(b => b.addEventListener('click', () => setMpcSkin(b.dataset.skin)));
+document.querySelectorAll('.mpc-skin-btn').forEach(b => b.addEventListener('click', () => { if (b.dataset.skin === 'dungeon') openDungeonMpc(); else setMpcSkin(b.dataset.skin); }));
 document.querySelectorAll('.mpc-preset-btn').forEach(b => b.addEventListener('click', () => {
   mpcEngine.loadPreset(b.dataset.preset);
   showToast('Loaded ' + b.textContent);
@@ -300,6 +301,26 @@ document.getElementById('qCutoff').addEventListener('input', (e) => mpcEngine.se
 document.getElementById('qRes').addEventListener('input', (e) => mpcEngine.setParam('resonance', Number(e.target.value)));
 document.getElementById('qPitch').addEventListener('input', (e) => mpcEngine.setParam('pitch', Number(e.target.value)));
 document.getElementById('qDrive').addEventListener('input', (e) => mpcEngine.setParam('drive', Number(e.target.value) / 100));
+
+
+// ==========================================================
+// v4: AKAI MPC ONE -> REAL DUNGEON SAMPLER MPC (dungeonsampler.com)
+// ==========================================================
+const dungeonModal = document.getElementById('dungeonModal');
+const dungeonIframe = document.getElementById('dungeonIframe');
+const DUNGEON_URL = 'https://dungeonsampler.com/';
+function openDungeonMpc() {
+  closeAllPanels();
+  if (!dungeonIframe.src.startsWith(DUNGEON_URL)) dungeonIframe.src = DUNGEON_URL;
+  dungeonModal.classList.remove('hidden');
+}
+function closeDungeonMpc() {
+  dungeonModal.classList.add('hidden');
+  dungeonIframe.src = 'about:blank'; // stop Dungeon Sampler audio when closed
+}
+document.getElementById('dungeonClose').addEventListener('click', closeDungeonMpc);
+document.getElementById('dungeonReload').addEventListener('click', () => { dungeonIframe.src = DUNGEON_URL + '?r=' + Date.now(); });
+document.getElementById('dungeonToLive3').addEventListener('click', () => openMpc('live3'));
 
 // ==========================================================
 // BREW-STYLE MACOS STUDIO WEB BROWSER + STREAM CONTROL MODAL
@@ -462,7 +483,7 @@ function triggerInteract(tag) {
   if (tag === 'stream') { openBrowser('https://stream.lowrideliferadio.com/'); return; }
   if (tag === 'browser') { openBrowser('https://lowrideliferadio.com/'); return; }
   if (tag === 'mpc_live3' || tag === 'mpc') { openMpc('live3'); return; }
-  if (tag === 'mpc_one') { openMpc('one'); return; }
+  if (tag === 'mpc_one') { openDungeonMpc(); return; }
   if (tag === 'lowrider') { openPanel('hydroPanel'); return; }
 }
 
@@ -491,6 +512,7 @@ function closeAllPanels() {
   for (const id of ['hostBackdrop', 'hydroPanel', 'browserModal', 'mpcModal', 'mapModal', 'helpModal']) {
     document.getElementById(id).classList.add('hidden');
   }
+  if (typeof closeDungeonMpc === 'function' && !dungeonModal.classList.contains('hidden')) closeDungeonMpc();
 }
 function openPanel(id) {
   closeAllPanels();
@@ -691,6 +713,7 @@ function updateProximityPrompt() {
   const anyOpen = !document.getElementById('hostBackdrop').classList.contains('hidden')
     || !browserModal.classList.contains('hidden')
     || !mpcModal.classList.contains('hidden')
+    || !dungeonModal.classList.contains('hidden')
     || !document.getElementById('mapModal').classList.contains('hidden');
   if (anyOpen || player.camMode === 1) {
     proxEl.classList.add('hidden');
@@ -783,3 +806,4 @@ function animate() {
   renderer.render(scene, camera);
 }
 animate();
+window.__scene = scene; window.__THREE = THREE; window.__dbg = { scene, camera, renderer, player };

@@ -10,7 +10,7 @@
 <meta name="description" content="Walk through the golden-hour Lowride Life Radio South Side Austin 3D studio loft — Broadcast Booth with Mimi &amp; Lola, Beat Lab with Akai MPC Live III, MPC One &amp; KRK Classic 5 monitors, interactive Studio Web Browser, Lounge &amp; Taco Bar, and Lowrider Garage Bay.">
 <link rel="icon" href="../favicon.ico">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="station.css?v=3">
+<link rel="stylesheet" href="station.css?v=4">
 <script type="importmap">{ "imports": { "three": "../js/vendor/three-r171/three.module.min.js" } }</script>
 </head>
 <body>
@@ -151,6 +151,7 @@
         <button class="btab active" data-url="https://stream.lowrideliferadio.com/" type="button">Stream Control</button>
         <button class="btab" data-url="https://stream.lowrideliferadio.com/studio/" type="button">Studio Decks</button>
         <button class="btab" data-url="https://lowrideliferadio.com/" type="button">Lowride Site</button>
+        <button class="btab" data-url="https://dungeonsampler.com/" type="button">Dungeon Sampler</button>
       </div>
       <form id="browserUrlForm" class="browser-url-form">
         <input id="browserUrlInput" type="text" value="https://stream.lowrideliferadio.com/" spellcheck="false" autocomplete="off" aria-label="Browser URL">
@@ -166,6 +167,24 @@
   </div>
 </div>
 
+<!-- Akai MPC One -> real Dungeon Sampler MPC (https://dungeonsampler.com/) -->
+<div id="dungeonModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Akai MPC One · Dungeon Sampler">
+  <div class="dungeon-unit">
+    <div class="dungeon-topbar">
+      <div class="dungeon-title"><span class="akai-badge">AKAI</span><span>AKAI MPC ONE · DUNGEON SAMPLER</span></div>
+      <div class="dungeon-actions">
+        <button id="dungeonReload" class="mini-btn" type="button" title="Reload Dungeon Sampler">&#8635; Reload</button>
+        <a id="dungeonFull" class="mini-btn ext-link" href="https://dungeonsampler.com/" target="_blank" rel="noopener">Open Fullscreen &#8599;</a>
+        <button id="dungeonToLive3" class="mini-btn" type="button">MPC Live III</button>
+        <button id="dungeonClose" class="card-close" type="button" aria-label="Close">&times;</button>
+      </div>
+    </div>
+    <div class="dungeon-screen">
+      <iframe id="dungeonIframe" title="Dungeon Sampler MPC" src="about:blank" allow="autoplay; microphone; midi; fullscreen" allowfullscreen></iframe>
+    </div>
+  </div>
+</div>
+
 <!-- Full Functioning Akai MPC Live III / MPC One Workstation Modal -->
 <div id="mpcModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Akai MPC Workstation">
   <div id="mpcUnit" class="mpc-unit skin-live3">
@@ -176,7 +195,7 @@
       </div>
       <div class="mpc-model-switch">
         <button class="mpc-skin-btn active" data-skin="live3" type="button">MPC Live III</button>
-        <button class="mpc-skin-btn" data-skin="one" type="button">MPC One</button>
+        <button class="mpc-skin-btn" id="mpcToDungeonBtn" data-skin="dungeon" type="button">MPC One · Dungeon Sampler</button>
       </div>
       <div class="mpc-presets">
         <button class="mpc-preset-btn" data-preset="southside" type="button">South Side 92</button>
@@ -277,6 +296,6 @@
   </div>
 </div>
 
-<script type="module" src="station.js?v=3"></script>
+<script type="module" src="station.js?v=4"></script>
 </body>
 </html>
