@@ -141,7 +141,18 @@ function createContactShadowTexture() {
 // ==========================================================
 // 1. TRUE 3D SOUTH SIDE AUSTIN EXTERIOR STREET & CITYSCAPE
 // ==========================================================
-function createSouthAustinExterior(brickPBR, concretePBR) {
+function createSouthAustinExterior(brickPBR, concretePBR, texLoader) {
+  const loadExtTex = (path, rx = 1, ry = 1) => {
+    const t = texLoader.load(path);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.anisotropy = 4;
+    return t;
+  };
+  const facadeWarehouseTex = loadExtTex('assets/textures/facade_brick_warehouse.webp', 1.4, 1.5);
+  const facadeCongressTex  = loadExtTex('assets/textures/facade_south_congress.webp', 1.3, 1.2);
+  const skylineSunsetTex   = loadExtTex('assets/textures/skyline_austin_sunset.webp', 2, 1);
   const group = new THREE.Group();
 
   // Warm Golden-Hour Sky Dome with layered soft volumetric-style clouds
@@ -185,6 +196,14 @@ function createSouthAustinExterior(brickPBR, concretePBR) {
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 36, 24), skyMat);
   group.add(skyDome);
+
+  // Photoreal Golden-Hour Austin Downtown Skyline Panoramic Horizon Backdrop
+  const horizonMat = new THREE.MeshBasicMaterial({
+    map: skylineSunsetTex, side: THREE.BackSide, transparent: true, opacity: 0.92, fog: false, depthWrite: false
+  });
+  const horizonCyl = new THREE.Mesh(new THREE.CylinderGeometry(126, 126, 38, 48, 1, true), horizonMat);
+  horizonCyl.position.y = 9.5;
+  group.add(horizonCyl);
 
   // Exterior Ground & Street Level (y = -3.8m -> we are on a 2nd-floor South Side Austin loft!)
   const streetY = -3.8;
@@ -297,28 +316,87 @@ function createSouthAustinExterior(brickPBR, concretePBR) {
   const hvacMat = new THREE.MeshStandardMaterial({ color: 0x8e939a, roughness: 0.55, metalness: 0.45 });
   const woodTankMat = new THREE.MeshStandardMaterial({ color: 0x6b4d38, roughness: 0.82 });
 
-  // Helper: Build a detailed multi-story Austin loft/warehouse building with recessed 3D windows, cornices, fire escapes & rooftop props
-  function addAustinBuilding({ x, z, w, h, d, mat, faceDir, floors = 4, cols = 4, waterTower = false, muralText = null }) {
+  const facadeMatWarehouse = new THREE.MeshStandardMaterial({ map: facadeWarehouseTex, roughness: 0.84, metalness: 0.04, color: 0xf4dfd0 });
+  const facadeMatCongress  = new THREE.MeshStandardMaterial({ map: facadeCongressTex,  roughness: 0.82, metalness: 0.04, color: 0xf7e6d6 });
+  const awningDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e2c2a, roughness: 0.88 });
+  const awningBurgMat = new THREE.MeshStandardMaterial({ color: 0x6e2420, roughness: 0.88 });
+
+  // Helper: Build a detailed multi-story Austin loft/warehouse building with photoreal facades, recessed 3D windows, cornices, fire escapes, awnings & rooftop props
+  function addAustinBuilding({ x, z, w, h, d, mat, faceDir, floors = 4, cols = 4, waterTower = false, muralText = null, facadeStyle = 'warehouse', awningText = null }) {
     const bGroup = new THREE.Group();
     const baseY = streetY;
 
-    // Main masonry mass
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const fMat = facadeStyle === 'congress' ? facadeMatCongress : facadeMatWarehouse;
+    const faceMats = [mat, mat, mat, mat, mat, mat];
+    if (faceDir === '+X') faceMats[0] = fMat;
+    else if (faceDir === '-X') faceMats[1] = fMat;
+    else if (faceDir === '+Z') faceMats[4] = fMat;
+    else if (faceDir === '-Z') faceMats[5] = fMat;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), faceMats);
     body.position.set(0, h / 2, 0);
     body.castShadow = true;
     body.receiveShadow = true;
     bGroup.add(body);
 
-    // Roofline stone/dark cornice & parapet
-    const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.55, 0.55, d + 0.55), corniceMat);
-    cornice.position.set(0, h + 0.22, 0);
+    // Stepped roofline parapet + projecting limestone cornice
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.75, d + 0.16), mat);
+    parapet.position.set(0, h + 0.35, 0);
+    bGroup.add(parapet);
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.72, 0.42, d + 0.72), sillMat);
+    cornice.position.set(0, h + 0.04, 0);
     cornice.castShadow = true;
     bGroup.add(cornice);
+    const capTrim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.42, 0.22, d + 0.42), corniceMat);
+    capTrim.position.set(0, h + 0.78, 0);
+    bGroup.add(capTrim);
 
-    // Mid-building stringcourse belt
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.25, 0.24, d + 0.25), sillMat);
-    belt.position.set(0, 4.1, 0);
-    bGroup.add(belt);
+    // Multi-level limestone stringcourse belts
+    for (const by of [4.1, h * 0.64]) {
+      if (by < h - 1.2) {
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.30, 0.24, d + 0.30), sillMat);
+        belt.position.set(0, by, 0);
+        bGroup.add(belt);
+      }
+    }
+
+    // Ground-floor storefront awning + warm cafe/record-shop sign
+    if (awningText) {
+      const awGroup = new THREE.Group();
+      const awW = Math.min(8.2, ((faceDir === '+Z' || faceDir === '-Z') ? w : d) * 0.66);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(awW, 0.12, 1.65), facadeStyle === 'congress' ? awningBurgMat : awningDarkMat);
+      canopy.rotation.x = 0.32;
+      canopy.position.set(0, 3.65, 0.75);
+      canopy.castShadow = true;
+      awGroup.add(canopy);
+      const valance = new THREE.Mesh(new THREE.BoxGeometry(awW, 0.42, 0.06), facadeStyle === 'congress' ? awningBurgMat : awningDarkMat);
+      valance.position.set(0, 3.22, 1.54);
+      awGroup.add(valance);
+      const shopTex = makeCanvasTex(512, 96, (ctx, cw, ch) => {
+        ctx.fillStyle = '#181412';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = '#f0b85c';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(6, 6, cw - 12, ch - 12);
+        ctx.fillStyle = '#fff1d6';
+        ctx.font = '800 30px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(awningText, cw / 2, ch / 2 + 1);
+      });
+      const shopSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(awW * 0.72, 0.72),
+        new THREE.MeshStandardMaterial({ map: shopTex, emissive: new THREE.Color(0xffbe68), emissiveMap: shopTex, emissiveIntensity: 0.42, roughness: 0.5 })
+      );
+      shopSign.position.set(0, 4.35, 0.12);
+      awGroup.add(shopSign);
+      const glowWin = new THREE.Mesh(new THREE.PlaneGeometry(awW * 0.88, 2.55), extGlassWarmLit);
+      glowWin.position.set(0, 1.65, 0.08);
+      awGroup.add(glowWin);
+      if (faceDir === '+Z') awGroup.position.set(0, 0, d / 2 + 0.02);
+      else if (faceDir === '+X') { awGroup.position.set(w / 2 + 0.02, 0, 0); awGroup.rotation.y = Math.PI / 2; }
+      else if (faceDir === '-X') { awGroup.position.set(-w / 2 - 0.02, 0, 0); awGroup.rotation.y = -Math.PI / 2; }
+      bGroup.add(awGroup);
+    }
 
     // Modeled 3D Recessed Windows on the facade facing our loft!
     // faceDir: '+Z' (North building facing South), '+X' (West building facing East), '-X' (East building facing West)
@@ -369,12 +447,23 @@ function createSouthAustinExterior(brickPBR, concretePBR) {
         bGroup.add(wUnit);
       }
 
-      // Industrial Fire Escape Balcony on 2nd & 3rd floor
+      // Industrial Fire Escape Balcony + Diagonal Iron Stair on 2nd & 3rd floor
       if (fl === 1 || fl === 2) {
-        const balc = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.10, 0.95), steelMat);
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 0.06), steelMat);
-        rail.position.set(0, 0.45, 0.44);
+        const balc = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.10, 1.05), steelMat);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 0.06), steelMat);
+        rail.position.set(0, 0.86, 0.48);
         balc.add(rail);
+        for (let bi = -5; bi <= 5; bi++) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.86, 0.05), steelMat);
+          post.position.set(bi * 0.32, 0.43, 0.48);
+          balc.add(post);
+        }
+        if (fl === 1) {
+          const stair = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.10, 0.48), steelMat);
+          stair.rotation.z = 0.68;
+          stair.position.set(0.35, 1.45, 0.12);
+          balc.add(stair);
+        }
         if (faceDir === '+Z') {
           balc.position.set(span * 0.15, wy - winH / 2 - 0.15, d / 2 + 0.48);
         } else if (faceDir === '+X') {
@@ -445,43 +534,58 @@ function createSouthAustinExterior(brickPBR, concretePBR) {
   }
 
   // NORTH BLOCK (across North street, visible through tall North loft & booth windows!)
-  addAustinBuilding({ x: -16.5, z: -32.0, w: 13.5, h: 16.5, d: 11.0, mat: extBrickRed,   faceDir: '+Z', floors: 4, cols: 4, waterTower: true, muralText: 'SOUTH CONGRESS · ATX' });
-  addAustinBuilding({ x: -1.5,  z: -33.0, w: 14.5, h: 19.5, d: 12.0, mat: extLimestone,  faceDir: '+Z', floors: 5, cols: 5 });
-  addAustinBuilding({ x: 14.0,  z: -31.5, w: 14.0, h: 15.0, d: 10.5, mat: extBrickWarm,  faceDir: '+Z', floors: 4, cols: 4, muralText: 'SO. AUSTIN LOFTS' });
+  addAustinBuilding({ x: -16.5, z: -32.0, w: 13.5, h: 16.5, d: 11.0, mat: extBrickRed,   faceDir: '+Z', floors: 4, cols: 4, waterTower: true, muralText: 'SOUTH CONGRESS · ATX', facadeStyle: 'warehouse', awningText: 'SOUTH CONGRESS RECORDS' });
+  addAustinBuilding({ x: -1.5,  z: -33.0, w: 14.5, h: 19.5, d: 12.0, mat: extLimestone,  faceDir: '+Z', floors: 5, cols: 5, facadeStyle: 'congress', awningText: 'AUSTIN COFFEE CO.' });
+  addAustinBuilding({ x: 14.0,  z: -31.5, w: 14.0, h: 15.0, d: 10.5, mat: extBrickWarm,  faceDir: '+Z', floors: 4, cols: 4, muralText: 'SO. AUSTIN LOFTS', facadeStyle: 'warehouse', awningText: 'CONGRESS AVE VINYL' });
 
   // WEST BLOCK (across West avenue, visible through tall West industrial windows!)
-  addAustinBuilding({ x: -36.0, z: -13.5, w: 11.0, h: 16.0, d: 13.0, mat: extBrickWarm,  faceDir: '+X', floors: 4, cols: 4 });
-  addAustinBuilding({ x: -35.5, z: 1.5,   w: 11.5, h: 18.5, d: 14.5, mat: extBrickRed,   faceDir: '+X', floors: 5, cols: 4, waterTower: true, muralText: 'SOUTH SIDE · EST. ATX' });
-  addAustinBuilding({ x: -36.5, z: 17.0,  w: 11.0, h: 14.0, d: 13.5, mat: extTerracotta, faceDir: '+X', floors: 3, cols: 4 });
+  addAustinBuilding({ x: -36.0, z: -13.5, w: 11.0, h: 16.0, d: 13.0, mat: extBrickWarm,  faceDir: '+X', floors: 4, cols: 4, facadeStyle: 'congress', awningText: 'AUSTIN COFFEE' });
+  addAustinBuilding({ x: -35.5, z: 1.5,   w: 11.5, h: 18.5, d: 14.5, mat: extBrickRed,   faceDir: '+X', floors: 5, cols: 4, waterTower: true, muralText: 'SOUTH SIDE · EST. ATX', facadeStyle: 'warehouse', awningText: 'SOUTH CONGRESS RECORDS' });
+  addAustinBuilding({ x: -36.5, z: 17.0,  w: 11.0, h: 14.0, d: 13.5, mat: extTerracotta, faceDir: '+X', floors: 3, cols: 4, facadeStyle: 'congress', awningText: 'SOUTH AUSTIN TAQUERIA' });
 
   // EAST BLOCK (across East garage avenue, visible through massive Garage Bay glass wall!)
   addAustinBuilding({ x: 36.0, z: -11.5,  w: 11.5, h: 14.5, d: 13.5, mat: extLimestone,  faceDir: '-X', floors: 4, cols: 4 });
   addAustinBuilding({ x: 35.5, z: 3.5,    w: 11.5, h: 17.0, d: 14.5, mat: extBrickRed,   faceDir: '-X', floors: 4, cols: 4, waterTower: true, muralText: 'LOWRIDE GARAGE ROW' });
   addAustinBuilding({ x: 36.5, z: 18.0,   w: 11.0, h: 13.5, d: 12.5, mat: extSlate,      faceDir: '-X', floors: 3, cols: 3 });
 
-  // 3D Warm Texas Live-Oak Street Trees (multi-clustered canopies casting real shadows!)
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b382a, roughness: 0.92 });
+  // Realistic Multi-Branched Dark-Olive Texas Live-Oak Street Trees (zero cartoon green domes!)
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3d2e24, roughness: 0.94 });
   const leafMats = [
-    new THREE.MeshStandardMaterial({ color: 0x4d6b38, roughness: 0.84 }),
-    new THREE.MeshStandardMaterial({ color: 0x627d3e, roughness: 0.82 }),
-    new THREE.MeshStandardMaterial({ color: 0x3f5b2e, roughness: 0.86 }),
+    new THREE.MeshStandardMaterial({ color: 0x2f4126, roughness: 0.88 }),
+    new THREE.MeshStandardMaterial({ color: 0x3a4d2c, roughness: 0.86 }),
+    new THREE.MeshStandardMaterial({ color: 0x24331d, roughness: 0.90 }),
   ];
   function addStreetTree(tx, tz, scale = 1.0) {
     const t = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.28 * scale, 3.2 * scale, 8), trunkMat);
-    trunk.position.y = 1.6 * scale;
+    const s = scale * 0.86;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.24 * s, 2.9 * s, 8), trunkMat);
+    trunk.position.y = 1.45 * s;
     trunk.castShadow = true;
     t.add(trunk);
-    const clusters = [
-      [0, 3.9, 0, 1.85], [-1.15, 3.4, 0.65, 1.35], [1.1, 3.5, -0.55, 1.4],
-      [0.35, 4.7, 0.35, 1.25], [-0.55, 3.5, -0.95, 1.2]
+    const branches = [
+      [-0.55, 2.75, 0.35, 0.45, 0.0, 0.55],
+      [0.58, 2.85, -0.30, -0.35, 0.0, -0.52],
+      [0.10, 2.95, 0.55, 0.52, 0.0, -0.15],
+      [-0.25, 2.70, -0.52, -0.48, 0.0, 0.32],
     ];
-    clusters.forEach(([cx, cy, cz, cr], idx) => {
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(cr * scale, 1), leafMats[idx % leafMats.length]);
-      m.position.set(cx * scale, cy * scale, cz * scale);
-      m.scale.set(1.15, 0.82, 1.1);
+    for (const [bx, by, bz, rx, ry, rz] of branches) {
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * s, 0.10 * s, 1.45 * s, 6), trunkMat);
+      br.position.set(bx * s, by * s, bz * s);
+      br.rotation.set(rx, ry, rz);
+      t.add(br);
+    }
+    const tufts = [
+      [-1.05, 3.35, 0.55, 0.62], [-0.45, 3.85, 0.85, 0.58], [0.45, 3.95, 0.65, 0.60],
+      [1.10, 3.45, -0.45, 0.64], [0.55, 3.70, -0.85, 0.56], [-0.65, 3.55, -0.80, 0.58],
+      [0.05, 4.25, 0.05, 0.62], [-0.85, 3.65, -0.15, 0.52], [0.85, 3.80, 0.25, 0.54],
+      [0.0, 3.40, 0.95, 0.50], [-0.25, 3.90, -0.45, 0.55], [0.35, 3.30, -0.25, 0.48]
+    ];
+    tufts.forEach(([cx, cy, cz, cr], idx) => {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(cr * s, 0), leafMats[idx % leafMats.length]);
+      m.position.set(cx * s, cy * s, cz * s);
+      m.rotation.set(idx * 0.7, idx * 1.1, idx * 0.4);
+      m.scale.set(1.25, 0.68, 1.15);
       m.castShadow = true;
-      m.receiveShadow = true;
       t.add(m);
     });
     t.position.set(tx, streetY + 0.14, tz);
@@ -523,6 +627,55 @@ function createSouthAustinExterior(brickPBR, concretePBR) {
     group.add(tMesh);
   }
 
+  // Parked Classic Austin Cars / Lowriders along West & North curbs
+  const carChromeMat = new THREE.MeshStandardMaterial({ color: 0xe4e8ee, roughness: 0.16, metalness: 0.94 });
+  const carGlassMat  = new THREE.MeshStandardMaterial({ color: 0x16202a, roughness: 0.12, metalness: 0.78 });
+  const carTireMat   = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.90 });
+  const carTailMat   = new THREE.MeshStandardMaterial({ color: 0xcc2222, emissive: new THREE.Color(0xff2a1a), emissiveIntensity: 0.9 });
+  function addParkedClassic(cx, cz, ry, paintHex) {
+    const c = new THREE.Group();
+    const paint = new THREE.MeshStandardMaterial({ color: paintHex, roughness: 0.24, metalness: 0.62 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.56, 4.75), paint);
+    body.position.y = 0.58;
+    body.castShadow = true;
+    c.add(body);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.52, 2.25), paint);
+    cabin.position.set(0, 1.08, -0.15);
+    c.add(cabin);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.40, 2.10), carGlassMat);
+    glass.position.set(0, 1.08, -0.15);
+    c.add(glass);
+    for (const bz of [-2.40, 2.40]) {
+      const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.18, 0.14), carChromeMat);
+      bumper.position.set(0, 0.40, bz);
+      c.add(bumper);
+    }
+    for (const tx of [-0.68, 0.68]) {
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.06), carTailMat);
+      tl.position.set(tx, 0.62, -2.39);
+      c.add(tl);
+    }
+    for (const [wx, wz] of [[-0.92, -1.45], [0.92, -1.45], [-0.92, 1.45], [0.92, 1.45]]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 14), carTireMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(wx, 0.34, wz);
+      c.add(wheel);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.24, 12), carChromeMat);
+      hub.rotation.z = Math.PI / 2;
+      hub.position.set(wx, 0.34, wz);
+      c.add(hub);
+    }
+    c.position.set(cx, streetY + 0.01, cz);
+    c.rotation.y = ry;
+    group.add(c);
+  }
+  addParkedClassic(-17.8, -3.5, 0.02, 0x8b1e24);
+  addParkedClassic(-17.8, 5.2, -0.01, 0x1d4a7a);
+  addParkedClassic(-26.2, 1.8, Math.PI + 0.02, 0xc98a2c);
+  addParkedClassic(-26.2, -9.8, Math.PI, 0x265c42);
+  addParkedClassic(-8.5, -14.1, Math.PI / 2, 0x5c2b63);
+  addParkedClassic(4.8, -14.1, -Math.PI / 2, 0xb84a2a);
+
   return { group, skyMat };
 }
 
@@ -532,17 +685,16 @@ function createBacklitWallSign() {
     ctx.clearRect(0, 0, w, h);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(20, 13, 9, 0.58)';
-    ctx.beginPath(); ctx.roundRect(64, 34, w - 128, h - 68, 28); ctx.fill();
-    ctx.shadowColor = 'rgba(255, 188, 96, 0.98)';
-    ctx.shadowBlur = 28;
-    ctx.fillStyle = '#fff9f0';
-    ctx.font = '900 74px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('LOWRIDE LIFE RADIO', w / 2, h * 0.44);
+    // Pure Brew-style crisp white backlit lettering floating directly on the warm oak wood slats
+    ctx.shadowColor = 'rgba(255, 228, 185, 0.95)';
+    ctx.shadowBlur = 30;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 84px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText('LOWRIDE LIFE', w / 2, h * 0.43);
     ctx.shadowBlur = 14;
-    ctx.fillStyle = '#ffcf86';
+    ctx.fillStyle = '#f8e6cb';
     ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('SOUTH SIDE AUSTIN  ·  LIVE 24/7', w / 2, h * 0.78);
+    ctx.fillText('SOUTH SIDE  ·  AUSTIN', w / 2, h * 0.76);
   });
   const plane = new THREE.Mesh(
     new THREE.PlaneGeometry(4.6, 1.15),
@@ -744,29 +896,96 @@ function createBrowserScreenTexture(urlLabel, heading, accentHex) {
   });
 }
 
-function createWovenRug(x, z, rw, rd, baseHex = '#5f5348', borderHex = 'rgba(235, 206, 168, 0.30)') {
-  const tex = makeCanvasTex(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = baseHex;
-    ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 6) {
-      ctx.fillStyle = y % 12 === 0 ? 'rgba(255,244,228,0.10)' : 'rgba(20,14,10,0.16)';
-      ctx.fillRect(0, y, w, 3);
-    }
-    for (let xx = 0; xx < w; xx += 10) {
-      ctx.fillStyle = 'rgba(220,190,155,0.07)';
-      ctx.fillRect(xx, 0, 2, h);
-    }
-    ctx.strokeStyle = borderHex;
-    ctx.lineWidth = 14;
-    ctx.strokeRect(20, 20, w - 40, h - 40);
-  });
-  const rug = new THREE.Mesh(
-    new THREE.BoxGeometry(rw, 0.014, rd),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.94, metalness: 0.0 })
+const CARPET_H = 0.014;
+
+function createPlushCarpet(texLoader, texPath, x, z, rw, rd, trimHex = 0x261d18) {
+  const group = new THREE.Group();
+  const tex = texLoader.load(texPath);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+
+  const trim = new THREE.Mesh(
+    new THREE.BoxGeometry(rw + 0.08, 0.010, rd + 0.08),
+    new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.95, metalness: 0.0 })
   );
-  rug.position.set(x, 0.007 + 0.014, z);
-  rug.receiveShadow = true;
-  return rug;
+  trim.position.y = 0.005;
+  trim.receiveShadow = true;
+  group.add(trim);
+
+  const pile = new THREE.Mesh(
+    new THREE.BoxGeometry(rw, CARPET_H, rd),
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      bumpMap: tex,
+      bumpScale: 0.009,
+      roughness: 0.92,
+      metalness: 0.0
+    })
+  );
+  pile.position.y = CARPET_H / 2;
+  pile.receiveShadow = true;
+  group.add(pile);
+
+  group.position.set(x, 0, z);
+  return group;
+}
+
+function createFramedArtTex(texLoader, texPath, w, h, frameHex = 0x1a1512) {
+  const group = new THREE.Group();
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.055),
+    new THREE.MeshStandardMaterial({ color: frameHex, roughness: 0.42, metalness: 0.18 })
+  );
+  frame.castShadow = true;
+  group.add(frame);
+
+  const matBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.04, h + 0.04, 0.012),
+    new THREE.MeshStandardMaterial({ color: 0xeee6d8, roughness: 0.88 })
+  );
+  matBoard.position.z = 0.025;
+  group.add(matBoard);
+
+  const artTex = texLoader.load(texPath);
+  artTex.colorSpace = THREE.SRGBColorSpace;
+  artTex.anisotropy = 8;
+  const art = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.28, metalness: 0.04 })
+  );
+  art.position.z = 0.034;
+  group.add(art);
+  return group;
+}
+
+function createVinylCrate() {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.78 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.38), wood);
+  base.position.y = 0.015;
+  g.add(base);
+  for (const sx of [-0.195, 0.195]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.38), wood);
+    side.position.set(sx, 0.18, 0);
+    side.castShadow = true;
+    g.add(side);
+  }
+  for (const sz of [-0.175, 0.175]) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.28, 0.025), wood);
+    slat.position.set(0, 0.16, sz);
+    g.add(slat);
+  }
+  const sleeveColors = [0xb83828, 0xd8a03c, 0x264b74, 0x1e1e22, 0x7a2b3e, 0xd8cfc2, 0x3b6344, 0x8c4424];
+  for (let i = 0; i < 14; i++) {
+    const sleeve = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.33, 0.014),
+      new THREE.MeshStandardMaterial({ color: sleeveColors[i % sleeveColors.length], roughness: 0.55 })
+    );
+    sleeve.position.set(0, 0.20, -0.14 + i * 0.021);
+    sleeve.rotation.x = (i % 3 - 1) * 0.03;
+    g.add(sleeve);
+  }
+  return g;
 }
 
 function createFramedPoster(title, sub, palette, w = 1.1, h = 1.45) {
@@ -847,6 +1066,72 @@ function createGoldRecordWall() {
     group.add(frame);
   }
   return group;
+}
+
+function createCeilingTrackLighting() {
+  const group = new THREE.Group();
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.34, metalness: 0.84 });
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0xfff3dc, emissive: new THREE.Color(0xffc980), emissiveIntensity: 2.2 });
+
+  function addTrack(x1, z1, x2, z2, y = 4.68, spotCount = 4, aimZ = 0) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const angle = Math.atan2(dx, dz);
+    const tGroup = new THREE.Group();
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, len), railMat);
+    tGroup.add(rail);
+    for (let i = 0; i < spotCount; i++) {
+      const tz = -len / 2 + (len / (spotCount + 1)) * (i + 1);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8), railMat);
+      stem.position.set(0, -0.07, tz);
+      tGroup.add(stem);
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.16, 12), railMat);
+      can.position.set(0, -0.16, tz);
+      can.rotation.x = 0.48 + aimZ;
+      tGroup.add(can);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.040, 12), lensMat);
+      lens.position.set(0, -0.082, 0);
+      lens.rotation.x = Math.PI / 2;
+      can.add(lens);
+    }
+    tGroup.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+    tGroup.rotation.y = angle;
+    group.add(tGroup);
+  }
+
+  addTrack(-4.2, -7.2,  3.8, -7.2, 4.68, 5, -0.25);
+  addTrack(-4.5, -2.5,  3.5, -2.5, 4.68, 4,  0.15);
+  addTrack(-4.5,  1.2,  2.5,  1.2, 4.68, 4,  0.0);
+  addTrack(-11.2, 4.8, -6.2,  4.8, 4.68, 4,  0.1);
+  addTrack(-11.0, -5.0, -6.4, -5.0, 4.68, 3, -0.1);
+  return group;
+}
+
+function fillShelfWithProps(x, z, ry, width = 1.0, levels = [0.42, 0.82, 1.22, 1.62]) {
+  const g = new THREE.Group();
+  const colors = [0x9e2b25, 0xd49a3a, 0x22466e, 0x1c1c20, 0x6e283b, 0xd8cfc2, 0x2f5438, 0x824020, 0x3b3530];
+  let ci = 0;
+  for (const ly of levels) {
+    let cx = -width * 0.42;
+    while (cx < width * 0.36) {
+      const bw = 0.028 + ((ci % 3) * 0.014);
+      const bh = 0.24 + ((ci % 4) * 0.032);
+      const bd = 0.22 + ((ci % 2) * 0.04);
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(bw, bh, bd),
+        new THREE.MeshStandardMaterial({ color: colors[ci % colors.length], roughness: 0.58 })
+      );
+      m.position.set(cx + bw / 2, ly + bh / 2, 0);
+      m.castShadow = true;
+      g.add(m);
+      cx += bw + 0.008;
+      ci++;
+      if (ci % 7 === 0) cx += 0.07;
+    }
+  }
+  g.position.set(x, 0, z);
+  g.rotation.y = ry;
+  return g;
 }
 
 function createBoothGlassPartitions() {
@@ -1166,13 +1451,19 @@ export async function buildWorld(scene, renderer, onProgress) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   try {
-    const hdr = await new RGBELoader().loadAsync('assets/hdri/brown_photostudio_02.hdr');
+    const hdr = await new RGBELoader().loadAsync('assets/hdri/studio_env.hdr');
     const envRT = pmrem.fromEquirectangular(hdr);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.48;
+    scene.environmentIntensity = 0.56;
     hdr.dispose();
   } catch (e) {
-    console.warn('HDRI load fallback:', e);
+    try {
+      const hdr2 = await new RGBELoader().loadAsync('assets/hdri/brown_photostudio_02.hdr');
+      const envRT = pmrem.fromEquirectangular(hdr2);
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.48;
+      hdr2.dispose();
+    } catch (e2) { console.warn('HDRI load fallback:', e2); }
   }
   pmrem.dispose();
   bump('Loaded studio HDRI lighting…');
@@ -1243,8 +1534,8 @@ export async function buildWorld(scene, renderer, onProgress) {
   const woodFloorOverlay = new THREE.Mesh(
     new THREE.PlaneGeometry(18.0, 18.0),
     new THREE.MeshStandardMaterial({
-      map: pbrWoodFloor.map, normalMap: pbrWoodFloor.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.62, metalness: 0.0, color: 0xe6d2ba, envMapIntensity: 0.42
+      map: pbrWoodFloor.map, normalMap: pbrWoodFloor.normalMap, normalScale: new THREE.Vector2(0.68, 0.68),
+      roughness: 0.44, metalness: 0.04, color: 0x7c5d44, envMapIntensity: 0.72
     })
   );
   woodFloorOverlay.rotation.x = -Math.PI / 2;
@@ -1265,18 +1556,48 @@ export async function buildWorld(scene, renderer, onProgress) {
   scene.add(garageFloorOverlay);
 
   // 4. True 3D South Side Austin Exterior Street, Trees, Brick Buildings & Skyline!
-  const exterior = createSouthAustinExterior(pbrRedBrick, pbrConcrete);
+  const exterior = createSouthAustinExterior(pbrRedBrick, pbrConcrete, texLoader);
   scene.add(exterior.group);
   bump('Built 3D South Side Austin exterior street & skyline…');
 
-  // Architectural details
+  // Architectural details + 3D Beveled Plush Zone Carpets (y = 0 .. 0.014, zero z-fighting!)
   scene.add(createBacklitWallSign());
   const onAir = createOnAirSign();
   scene.add(onAir.group);
-  scene.add(createWovenRug(-0.2, -6.2, 5.2, 3.4, '#5c5046'));
-  scene.add(createWovenRug(-1.6, 0.9, 5.2, 3.4, '#473e37'));
+  scene.add(createPlushCarpet(texLoader, 'assets/textures/carpet_lounge.webp',  -0.2, -6.0,  6.4, 4.2, 0x3b1f18));
+  scene.add(createPlushCarpet(texLoader, 'assets/textures/carpet_beatlab.webp', -8.8,  5.4,  5.4, 3.8, 0x24201e));
+  scene.add(createPlushCarpet(texLoader, 'assets/textures/carpet_booth.webp',   -8.8, -5.45, 5.4, 4.8, 0x1c1c20));
+  scene.add(createPlushCarpet(texLoader, 'assets/textures/carpet_booth.webp',   -1.6,  0.9,  5.4, 3.6, 0x221f1d));
   scene.add(createGoldRecordWall());
   scene.add(createBoothGlassPartitions());
+  scene.add(createCeilingTrackLighting());
+  scene.add(fillShelfWithProps(-11.2, 8.45, Math.PI, 0.92, [0.36, 0.76, 1.16, 1.56]));
+  scene.add(fillShelfWithProps(-6.5,  8.45, Math.PI, 0.92, [0.36, 0.76, 1.16, 1.56]));
+  scene.add(fillShelfWithProps(-4.35, 8.35, Math.PI, 0.95, [0.34, 0.72, 1.12, 1.48]));
+  scene.add(fillShelfWithProps(-11.35, -5.55, Math.PI / 2, 0.92, [0.34, 0.72, 1.12, 1.48]));
+  scene.add(fillShelfWithProps(-11.75, 5.15, Math.PI / 2, 0.95, [0.42, 0.92, 1.42]));
+
+  // Custom South Side Austin Lowrider Sunset Mural (4.2m x 2.1m on South Brick Wall)
+  const austinMural = createFramedArtTex(texLoader, 'assets/textures/mural_austin.webp', 4.2, 2.1, 0x1c1410);
+  austinMural.position.set(-0.6, 2.55, 8.76);
+  austinMural.rotation.y = Math.PI;
+  scene.add(austinMural);
+
+  // Framed Photoreal Vinyl Album Sleeve Plaques across Studio Walls
+  const vinylArt1 = createFramedArtTex(texLoader, 'assets/textures/art_vinyl_1.webp', 0.92, 0.92);
+  vinylArt1.position.set(-5.74, 2.35, -6.8);
+  vinylArt1.rotation.y = -Math.PI / 2;
+  scene.add(vinylArt1);
+
+  const vinylArt2 = createFramedArtTex(texLoader, 'assets/textures/art_vinyl_2.webp', 0.92, 0.92);
+  vinylArt2.position.set(-5.74, 2.35, -4.4);
+  vinylArt2.rotation.y = -Math.PI / 2;
+  scene.add(vinylArt2);
+
+  const vinylArt3 = createFramedArtTex(texLoader, 'assets/textures/art_vinyl_3.webp', 1.05, 1.05);
+  vinylArt3.position.set(-4.35, 2.45, 8.76);
+  vinylArt3.rotation.y = Math.PI;
+  scene.add(vinylArt3);
 
   // Framed South Side Austin & Vintage Lowrider Posters on Brick & Garage Walls
   const p1 = createFramedPoster('SOUTH SIDE', 'AUSTIN · 24/7', ['#24130c', '#8c3b1b', '#1c120d', '#f5b85b'], 1.05, 1.42);
@@ -1345,11 +1666,18 @@ export async function buildWorld(scene, renderer, onProgress) {
         m.color.setHex(0xebe3d5);
         m.roughness = 0.82;
       } else if (m.name === 'CeilingTimberDeck') {
-        m.color.setHex(0xa8764c);
-        m.roughness = 0.68;
-      } else if (m.name === 'CeilingJoistWhite' || m.name === 'LoftColumnWhite') {
-        m.color.setHex(0xeae4da);
-        m.roughness = 0.56;
+        m.color.setHex(0x634b36);
+        m.roughness = 0.72;
+      } else if (m.name === 'GalvanizedDuct') {
+        m.color.setHex(0x90969e);
+        m.metalness = 0.78;
+        m.roughness = 0.34;
+        m.envMapIntensity = 1.25;
+      } else if (m.name === 'LoftColumnWhite') {
+        o.visible = false;
+      } else if (m.name === 'CeilingJoistWhite') {
+        m.color.setHex(0xe4ddd2);
+        m.roughness = 0.58;
       }
       m.needsUpdate = true;
     }
@@ -1546,8 +1874,9 @@ export async function buildWorld(scene, renderer, onProgress) {
   });
   place(sofa, -0.2, 0, -7.35, 0, 1.48, [3.1, 1.4, 0.72]);
   place(coffeeTable, -0.2, 0, -5.85, 0.4, 1.05, [1.45, 1.45, 0.62]);
-  place(chair1, -2.55, 0, -6.1, 0.72, 0.92, [1.2, 1.2, 0.65]);
-  place(chair1.clone(true), 2.15, 0, -6.1, -0.78, 0.92, [1.2, 1.2, 0.65]);
+  const chair2 = chair1.clone(true);
+  place(chair1, -1.85, CARPET_H, -4.35, 2.55, 0.92, [1.2, 1.2, 0.65]);
+  place(chair2, 1.55, CARPET_H, -4.35, -2.55, 0.92, [1.2, 1.2, 0.65]);
 
   // Layered Greenery throughout the loft
   place(plant1, -3.45, 0, -7.75, 0.3, 1.45, [0.95, 0.95, 0.62]);
@@ -1577,6 +1906,97 @@ export async function buildWorld(scene, renderer, onProgress) {
   place(jerrycan, 11.3, 0, -4.6, 0.4, 1.15, [0.55, 0.55, 0.55]);
   place(jerrycan.clone(true), 11.5, 0, -4.2, -0.5, 1.15, [0.55, 0.55, 0.55]);
   { const c = shelf.clone(true); c.rotation.set(0, Math.PI, 0); place(c, 8.5, 0, 8.45, Math.PI, 1.05, [1.4, 0.7, 0.62]); c.rotation.set(0, Math.PI, 0); }
+
+  // 7b. v5 BREW-LEVEL FURNITURE & STUDIO DENSITY (13 NEW CC0 Poly Haven GLBs + Vinyl Crates!)
+  const [
+    sofa2, execChair, loungeArm, ottoman, credenza, displayShelf,
+    steelShelf, deskLamp, pipeLamp, smallPlant, anthurium, sideTable, cassetteDeck, ornateColModel
+  ] = await Promise.all([
+    loadPH('sofa_03'),
+    loadPH('modern_arm_chair_01'),
+    loadPH('ArmChair_01'),
+    loadPH('Ottoman_01'),
+    loadPH('modern_wooden_cabinet'),
+    loadPH('wooden_display_shelves_01'),
+    loadPH('steel_frame_shelves_01'),
+    loadPH('desk_lamp_arm_01'),
+    loadPH('industrial_pipe_lamp'),
+    loadPH('potted_plant_04'),
+    loadPH('anthurium_botany_01'),
+    loadPH('side_table_01'),
+    loadPH('cassette_player'),
+    loadPH('column_ornate')
+  ]);
+
+  // 6 Smooth-Shaded 24-Flute SoHo Cast-Iron Columns (matching Brew Office!)
+  const ornateColCoords = [[-6.0, 3.0], [-6.0, -3.0], [1.0, 3.0], [1.0, -3.0], [5.0, 3.5], [5.0, -3.5]];
+  const ornateCols = [];
+  for (const [cx, cz] of ornateColCoords) {
+    const col = ornateColModel.clone(true);
+    place(col, cx, 0, cz, 0, 1.0, [0.95, 0.95, 0.78]);
+    ornateCols.push(col);
+  }
+
+  {
+    const sb = new THREE.Box3().setFromObject(steelShelf);
+    const sh = sb.max.y - sb.min.y;
+    if (sh > 0.01) steelShelf.scale.setScalar(2.05 / sh);
+  }
+
+  // Lounge Conversation Pit Expansion (on carpet_lounge, y = CARPET_H)
+  place(sofa2, -2.95, CARPET_H, -5.75, Math.PI / 2, 0.92, [1.2, 2.5, 0.65]);
+  place(loungeArm, 2.45, CARPET_H, -5.65, -Math.PI * 0.65, 1.02, [1.0, 1.0, 0.62]);
+  place(ottoman, 1.15, CARPET_H, -5.05, 0.35, 0.92, [0.85, 0.85, 0.55]);
+  place(sideTable, 1.65, CARPET_H, -7.35, 0, 1.05, [0.65, 0.65, 0.52]);
+
+  // Broadcast Booth Executive Studio Chairs (behind Mimi & Lola on carpet_booth) + Bookcase
+  const boothChairMimi = execChair.clone(true);
+  const boothChairLola = execChair.clone(true);
+  place(boothChairMimi, -9.55, CARPET_H, -6.38, 0, 0.95, [0.85, 0.85, 0.58]);
+  place(boothChairLola, -8.05, CARPET_H, -6.38, 0, 0.95, [0.85, 0.85, 0.58]);
+  const boothShelf = displayShelf.clone(true);
+  place(boothShelf, -11.35, CARPET_H, -5.55, Math.PI / 2, 1.05, [0.6, 1.2, 0.58]);
+
+  // Beat Lab Producer Chair, Industrial Steel Rack, Wooden Record Shelf & Vinyl Crates
+  const beatChair = execChair.clone(true);
+  place(beatChair, -8.8, CARPET_H, 3.85, Math.PI, 0.96, [0.85, 0.85, 0.58]);
+  place(steelShelf, -11.75, 0, 5.15, Math.PI / 2, steelShelf.scale.x, [0.7, 1.2, 0.60]);
+  place(displayShelf, -4.35, 0, 8.35, Math.PI, 1.12, [1.2, 0.55, 0.58]);
+  const crate1 = createVinylCrate();
+  place(crate1, -6.25, CARPET_H, 5.15, 0.18, 1.0, [0.5, 0.5, 0.45]);
+  const crate2 = createVinylCrate();
+  place(crate2, -11.15, CARPET_H, 6.25, -0.25, 1.0, [0.5, 0.5, 0.45]);
+
+  // South-East Credenza / Sideboard + Retro Cassette Deck + Pipe Lamp + Plants
+  place(credenza, 3.15, 0, 8.20, Math.PI, 1.05, [2.5, 0.8, 0.65]);
+  const anthurium1 = anthurium;
+  const anthurium2 = anthurium.clone(true);
+  place(anthurium1, 3.85, 0, -5.25, 0.4, 1.05, [0.95, 0.95, 0.55]);
+  place(anthurium2, -11.65, 0, 2.35, -0.6, 1.0, [0.95, 0.95, 0.55]);
+
+  // Tabletop Props (grounded to exact parent surface top in Section 9b!)
+  const credenzaLamp = pipeLamp.clone(true);
+  const sideTableLamp = pipeLamp.clone(true);
+  const boothDeskLamp = deskLamp.clone(true);
+  const beatDeskLamp = deskLamp.clone(true);
+  const plantLoungeTable = smallPlant.clone(true);
+  const plantCredenza = smallPlant.clone(true);
+  const plantIsland = smallPlant.clone(true);
+  place(credenzaLamp, 2.35, 0.72, 8.15, 0.4, 1.05);
+  place(sideTableLamp, 1.65, 0.50, -7.35, -0.5, 1.05);
+  place(cassetteDeck, 3.25, 0.72, 8.18, Math.PI + 0.08, 1.25);
+  place(plantCredenza, 3.95, 0.72, 8.18, 0.2, 1.25);
+  place(plantLoungeTable, -0.20, 0.48, -5.85, 0.6, 1.35);
+  place(plantIsland, -2.55, 0.78, 0.92, -0.3, 1.15);
+  place(boothDeskLamp, -10.0, 0.80, -5.05, 0.65, 0.85);
+  place(beatDeskLamp, -7.65, 0.80, 5.15, -2.4, 0.85);
+
+  const credLampGlow = new THREE.PointLight(0xffbc70, 3.5, 4.5, 1.8);
+  credLampGlow.position.set(2.35, 1.25, 8.0);
+  scene.add(credLampGlow);
+  const sideLampGlow = new THREE.PointLight(0xffbc70, 3.2, 4.2, 1.8);
+  sideLampGlow.position.set(1.65, 1.05, -7.25);
+  scene.add(sideLampGlow);
 
   // Hanging Industrial Pendant Lamps (including over the new Producer Island!)
   const lampCoords = [
@@ -1741,7 +2161,7 @@ export async function buildWorld(scene, renderer, onProgress) {
   }
   const named = new Map();
   const tagByPos = [
-    ['Lounge armchair L', -2.55, -6.1], ['Lounge armchair R', 2.15, -6.1],
+    ['Lounge armchair L', -1.85, -4.35], ['Lounge armchair R', 1.55, -4.35],
     ['Plant lounge L', -3.45, -7.75], ['Plant lounge R', 3.05, -7.75], ['Plant mid', -5.0, -2.2],
     ['Plant west window', -11.6, 0.8], ['Plant garage back', 4.2, -7.6], ['Plant garage front', 3.5, 3.6],
     ['Calathea west', -11.4, -1.6], ['Calathea island', -4.1, 1.2],
@@ -1853,6 +2273,91 @@ export async function buildWorld(scene, renderer, onProgress) {
         else audit('Espresso cart top item', ch, 'tabletop', { top: cartTop, stacked: true });
       }
     });
+  }
+
+  // v5 Grounding: items resting on plush carpets (y = CARPET_H = 0.014) & bare floor (y = 0)
+  const carpetFloorItems = [
+    ['Broadcast Booth desk', consoleObj],
+    ['Mimi', hostGroups.mimi], ['Lola', hostGroups.lola],
+    ['Booth chair Mimi', boothChairMimi], ['Booth chair Lola', boothChairLola],
+    ['Booth display shelf', boothShelf],
+    ['Lounge sofa', sofa], ['Lounge sofa 2', sofa2], ['Lounge coffee table', coffeeTable],
+    ['Lounge armchair L', chair1], ['Lounge armchair R', chair2],
+    ['Lounge armchair new', loungeArm], ['Lounge ottoman', ottoman], ['Lounge side table', sideTable],
+    ['Beat Lab walnut desk', woodTable], ['Beat Lab producer chair', beatChair],
+    ['Beat Lab boombox', boombox], ['Vinyl crate 1', crate1], ['Vinyl crate 2', crate2],
+  ];
+  for (const [nm, o] of carpetFloorItems) {
+    if (!o) continue;
+    groundToY(o, CARPET_H);
+    const existing = auditProps.find(a => a.obj === o);
+    if (existing) { existing.top = CARPET_H; existing.kind = 'carpet'; }
+    else audit(nm, o, 'carpet', { top: CARPET_H });
+  }
+  const v5BareFloorItems = [
+    ['South credenza', credenza],
+    ['Beat Lab steel rack', steelShelf],
+    ['South vinyl display shelf', displayShelf],
+    ['Anthurium lounge', anthurium1],
+    ['Anthurium west', anthurium2],
+    ...ornateCols.map((c, i) => ['Ornate column ' + (i + 1), c]),
+  ];
+  for (const [nm, o] of v5BareFloorItems) {
+    if (!o) continue;
+    groundToY(o, 0);
+    audit(nm, o, 'floor');
+  }
+
+  const beatTopV5 = topOf(woodTable);
+  if (beatLabObj) {
+    const vb = new THREE.Box3();
+    beatLabObj.updateMatrixWorld(true);
+    beatLabObj.traverse(c => { if (c.isMesh && c.visible && !/^MPC_|^Mon_/i.test(c.name || '')) vb.expandByObject(c); });
+    if (!vb.isEmpty()) { beatLabObj.position.y += beatTopV5 - vb.min.y; beatLabObj.updateMatrixWorld(true); }
+    const ex = auditProps.find(a => a.obj === beatLabObj);
+    if (ex) ex.top = beatTopV5;
+  }
+  for (const [, o] of beatLabTabletop) {
+    groundToY(o, beatTopV5);
+    const ex = auditProps.find(a => a.obj === o);
+    if (ex) ex.top = beatTopV5;
+  }
+  groundToY(beatDeskLamp, beatTopV5);
+  audit('Beat Lab desk lamp', beatDeskLamp, 'tabletop', { top: beatTopV5 });
+
+  if (consoleObj) {
+    let deskTopV5 = topOf(consoleObj);
+    consoleObj.traverse(o => { if (o.name === 'Desk_Top') deskTopV5 = topOf(o); });
+    for (const mon of boothMonitors) {
+      if (mon.userData.standFoot) {
+        const delta = deskTopV5 - (mon.userData.deskTopY ?? deskTopV5);
+        mon.position.y += delta;
+        mon.userData.standFoot.position.y += delta;
+        mon.userData.standNeck.position.y += delta;
+        mon.userData.deskTopY = deskTopV5;
+        const ex = auditProps.find(a => a.obj === mon.userData.standFoot);
+        if (ex) ex.top = deskTopV5;
+      }
+    }
+    groundToY(boothDeskLamp, deskTopV5);
+    audit('Booth desk lamp', boothDeskLamp, 'tabletop', { top: deskTopV5 });
+  }
+
+  const credTop = topOf(credenza);
+  groundToY(credenzaLamp, credTop); audit('Credenza pipe lamp', credenzaLamp, 'tabletop', { top: credTop });
+  groundToY(cassetteDeck, credTop); audit('Credenza cassette deck', cassetteDeck, 'tabletop', { top: credTop });
+  groundToY(plantCredenza, credTop); audit('Credenza potted plant', plantCredenza, 'tabletop', { top: credTop });
+
+  const sideTop = topOf(sideTable);
+  groundToY(sideTableLamp, sideTop); audit('Lounge side table lamp', sideTableLamp, 'tabletop', { top: sideTop });
+
+  const coffeeTop = topOf(coffeeTable);
+  groundToY(plantLoungeTable, coffeeTop); audit('Lounge coffee table plant', plantLoungeTable, 'tabletop', { top: coffeeTop });
+
+  if (island) {
+    let islandTopV5 = topOf(island);
+    island.traverse(o => { if (o.isMesh && o.geometry?.type === 'BoxGeometry' && Math.abs(o.position.y - 0.75) < 1e-3) islandTopV5 = topOf(o); });
+    groundToY(plantIsland, islandTopV5); audit('Producer Island plant', plantIsland, 'tabletop', { top: islandTopV5 });
   }
 
   window.__stationAuditProps = auditProps;

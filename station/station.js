@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { StudioAudio } from './audio.js?v=4';
-import { buildWorld, ZONES, HOSTS, BOUNDS, PROXIMITY_POINTS } from './world.js?v=4';
-import { MpcWorkstation } from './mpc-engine.js?v=4';
+import { StudioAudio } from './audio.js?v=5';
+import { buildWorld, ZONES, HOSTS, BOUNDS, PROXIMITY_POINTS } from './world.js?v=5';
+import { MpcWorkstation } from './mpc-engine.js?v=5';
 
 const canvas = document.getElementById('sceneCanvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
